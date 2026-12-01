@@ -289,10 +289,18 @@ h1 { color: var(--text-heading); font-size: clamp(32px,6vw,52px); line-height: 1
 .freeze-help [role=tooltip] { display: none; position: absolute; z-index: 30; top: 100%; right: 0; width: 250px; padding: 14px; background: #29283f; color: #efefff; border: 1px solid #65618b; border-radius: 10px; line-height: 1.6; }
 .freeze-help:hover [role=tooltip], .freeze-help:focus-within [role=tooltip] { display: block; }
 button:focus-visible, input:focus-visible { outline: 2px solid #b8baff; outline-offset: 4px; }
-@media (max-width: 500px) { .feed-intro { padding: 30px 20px; } .post-actions { gap: 12px; } }
+@media (max-width: 500px) {
+  .feed-intro { padding: 30px 20px; }
+  .post-actions { gap: 12px; }
+  /* Anchor the full tooltip to the row even when its trigger wraps. */
+  .freeze-demo { position: relative; }
+  .freeze-help { position: static; }
+  .freeze-help [role=tooltip] { left: 0; right: auto; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 
-.playground-guide { max-width: 1100px; margin: 28px; padding: 24px 28px; border-radius: 18px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.03); }
+/* Keep the final guide lines above the default fixed toolbar at maximum scroll. */
+.playground-guide { max-width: 1100px; margin: 28px 28px 64px; padding: 24px 28px; border-radius: 18px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.03); }
 .playground-guide .guide-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .playground-guide .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .75; }
 .playground-guide h2 { margin: 6px 0 0; font-size: 22px; letter-spacing: -.02em; }

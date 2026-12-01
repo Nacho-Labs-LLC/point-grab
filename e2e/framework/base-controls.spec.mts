@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test';
 import {
   test, expect, openApp, profile, toolbar, toolbarButton, overlay, toast,
-  holdGrab, pick, clipboard, setClipboard, chooseAction,
+  copyElement, pick, acceptComment, clipboard, setClipboard, chooseAction,
 } from './fixtures.mts';
 import { checkpoint } from '../checkpoint';
 
@@ -106,9 +106,9 @@ test.describe('Vanilla base toolbar states', () => {
       await toolbarButton(page, 'history').click();
     });
     await test.step('Two different live elements produce two history entries', async () => {
-      await holdGrab(page, profile.target(page));
+      await copyElement(page, profile.target(page));
       first = await copied(page, 'Neon Dreams', 'history-original-title-clipboard');
-      await holdGrab(page, profile.second(page));
+      await copyElement(page, profile.second(page));
       second = await copied(page, (await profile.second(page).innerText()).trim(), 'history-original-queue-clipboard');
       expect(second).not.toBe(first);
       await toolbarButton(page, 'history').click();
@@ -164,9 +164,11 @@ test.describe('Vanilla base toolbar states', () => {
       await expect(overlay(page)).toBeVisible();
       await checkpoint(page, 'selection-toolbar-on-hover');
       await pick(page, profile.target(page));
+      await acceptComment(page, 'Review the track title');
       await copied(page, 'Neon Dreams', 'selection-first-pick-clipboard');
       await expect(selection).toHaveClass(/point-grab-btn-active/);
       await pick(page, profile.second(page));
+      await acceptComment(page, 'Review the queue title');
       await copied(page, (await profile.second(page).innerText()).trim(), 'selection-second-pick-clipboard');
       await expect(selection).toHaveClass(/point-grab-btn-active/);
       await checkpoint(page, 'selection-stays-active-after-second-pick');
@@ -191,6 +193,7 @@ test.describe('Vanilla base toolbar states', () => {
     await test.step('Start with an active picker and a real successful grab', async () => {
       await toolbarButton(page, 'selection').click();
       await pick(page, profile.target(page));
+      await acceptComment(page, 'Review the track title');
       await copied(page, 'Neon Dreams', 'power-before-disable-clipboard');
       await checkpoint(page, 'power-enabled-active-picker');
     });
@@ -223,7 +226,7 @@ test.describe('Vanilla base toolbar states', () => {
       await expect(toolbarButton(page, 'actions')).toBeVisible();
       await expect(toolbarButton(page, 'history')).toBeVisible();
       await expect(toolbarButton(page, 'freeze')).toBeVisible();
-      await holdGrab(page, profile.target(page));
+      await copyElement(page, profile.target(page));
       await copied(page, 'Midnight Circuit', 'power-reenabled-real-grab-clipboard');
       await expect(toast(page)).toContainText('Copied to clipboard');
       await checkpoint(page, 'power-reenabled-real-grab-succeeded');
@@ -260,6 +263,11 @@ test.describe('Vanilla base toolbar states', () => {
         await expect(overlay(page)).toBeVisible();
         await checkpoint(page, 'dismiss-reopened-by-real-shortcut');
         await profile.target(page).click();
+        // A person releases the grab shortcut before typing into the editor.
+        // Holding Control during real keystrokes invokes editing shortcuts.
+        await page.keyboard.up('b'); await page.keyboard.up('Control');
+        await acceptComment(page, 'Review the next track');
+        await toolbarButton(page, 'copyPrompt').click();
         await copied(page, 'Midnight Circuit', 'dismiss-reopened-real-grab-clipboard');
       } finally { await page.keyboard.up('b'); await page.keyboard.up('Control'); }
       await expect(toolbarButton(page, 'selection')).not.toHaveClass(/point-grab-btn-active/);

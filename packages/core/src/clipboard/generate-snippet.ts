@@ -1,55 +1,28 @@
-import type { ElementContext, HtmlCleaner } from '../types';
+import type { ElementContext, HtmlCleaner, ContextFormatOptions } from '../types';
+import { boundContext, contextBudget, finiteLimit, safePrefix } from './context-budget';
 import { cleanFrameworkAttrs } from '../utils';
 
-function truncateHtml(html: string, maxLines: number): string {
-  const lines = html.split('\n');
-  if (lines.length <= maxLines) return html;
-
-  return lines.slice(0, maxLines).join('\n') + '\n  ...';
+function location(file: string | null, line: number | null, column: number | null): string {
+  return file ? file + (line != null ? `:${line}` + (column != null ? `:${column}` : '') : '') : '';
 }
 
-function formatLocation(name: string | null, filePath: string | null, line: number | null, column: number | null): string {
-  let locationLine = '';
-  if (name) locationLine += `in ${name}`;
-  if (filePath) {
-    const loc = filePath +
-      (line != null ? `:${line}` : '') +
-      (line != null && column != null ? `:${column}` : '');
-    locationLine += locationLine ? ` at ${loc}` : `at ${loc}`;
-  }
-  return locationLine;
-}
-
-export function generateSnippet(context: ElementContext, maxContextLines: number, htmlCleaners: HtmlCleaner[] = []): string {
-  const cleaned = cleanFrameworkAttrs(context.html, htmlCleaners);
-  const truncated = truncateHtml(cleaned, maxContextLines);
-
-  const parts: string[] = [truncated];
-
-  // Selector line
-  if (context.selector) {
-    parts.push(`selector: ${context.selector}`);
-  }
-
-  // Semantic description
-  if (context.elementDescription) {
-    parts.push(context.elementDescription);
-  }
-
-  // Component location
-  if (context.componentStack.length > 0) {
-    // The stack reports where each component renders its host element; when the
-    // picked element has its own, more precise source location, lead with it.
-    const top = context.componentStack[0];
-    if (context.filePath && (context.filePath !== top.filePath || context.line !== top.line || context.column !== top.column)) {
-      parts.push(formatLocation(null, context.filePath, context.line, context.column));
-    }
-    for (const entry of context.componentStack) {
-      parts.push(formatLocation(entry.name, entry.filePath, entry.line, entry.column));
-    }
-  } else if (context.componentName || context.filePath) {
-    parts.push(formatLocation(context.componentName, context.filePath, context.line, context.column));
-  }
-
-  return parts.join('\n');
+export function generateSnippet(context: ElementContext, maxContextLines: number, htmlCleaners: HtmlCleaner[] = [], options: ContextFormatOptions = {}): string {
+  const parts: string[] = [];
+  if (context.selector) parts.push(`target: ${context.selector}`);
+  const source = location(context.filePath, context.line, context.column);
+  if (source) parts.push(`source: ${source}`);
+  const frames = context.componentStack.filter((frame) => frame.name || frame.filePath);
+  const maxFrames = finiteLimit(options.maxComponentFrames, 3);
+  const lineage = frames.slice(0, maxFrames).map((frame) => {
+    const loc = location(frame.filePath, frame.line, frame.column);
+    return frame.name + (loc ? `@${loc}` : '');
+  });
+  if (!frames.length && context.componentName) lineage.push(maxFrames > 0 ? context.componentName : '[1 frame omitted]');
+  if (frames.length > maxFrames) lineage.push(`[${frames.length - maxFrames} frame${frames.length - maxFrames === 1 ? '' : 's'} omitted]`);
+  if (lineage.length) parts.push(`via: ${lineage.join(' > ')}`);
+  const html = cleanFrameworkAttrs(context.html, htmlCleaners);
+  const preview = safePrefix(html.split('\n').slice(0, finiteLimit(maxContextLines, 20)).join('\n'), finiteLimit(options.maxHtmlPreviewChars, 800));
+  if (preview) parts.push(preview);
+  if (preview.length < html.length) parts.push('[HTML omitted]');
+  return boundContext(parts.join('\n'), contextBudget(options));
 }

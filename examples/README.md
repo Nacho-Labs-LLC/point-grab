@@ -1,6 +1,6 @@
 # Framework demos — canonical source
 
-`examples/` is the **only maintained demo source**. These apps are intended for StackBlitz; there is no separate hosted-demo source tree, and no second set of app files to keep synchronized. Local servers exist for development and verification, not as another public demo destination.
+`examples/` is the **only maintained demo source**. These apps are available on StackBlitz; there is no separate hosted-demo source tree, and no second set of app files to keep synchronized. The marketing homepage also builds the Vanilla app into an ignored `/demo/` artifact, with localhost probes and automatic delivery disabled. Local servers exist for development and verification.
 
 ## The seven demos
 
@@ -22,7 +22,7 @@ A successful install or an attractive app is not enough. The hosted demos must r
 
 - **Point and inspect:** hold Ctrl+B, or use toolbar selection; hover, switch targets and grab a real class-bearing element. Check HTML, selector, authored classes and available component/source/ancestor metadata. Do not invent source locations when a framework cannot supply them.
 - **Actions:** Copy Element, Copy HTML and Copy Styles both before and after selecting, then after replacing the target. Inspect the real clipboard output. Classes appear in the applicable HTML/context/toast; Copy Styles produces computed declarations. There is no separate Copy Classes action.
-- **Comments:** cancel/empty drafts, edit before adding, queue one or multiple elements (including the same target again), continue inspecting, then Confirm & Copy. Check the actual combined prompt and queue cleanup. Preserve comments if clipboard access fails.
+- **Comments:** selecting automatically opens the editor. Accept copies the combined prompt and keeps capture active; Skip discards only the draft and continues. Test empty drafts, marker editing/deletion, repeated targets and fresh sessions. End Capture & Copy explicitly completes the session. Preserve reviewed work if clipboard access fails. These restored controls are verified against local workspace packages; the saved StackBlitz projects still use the older published package and are not updated by this change.
 - **Freeze:** toolbar and configured freeze key; retain actual animation/hover detail while selecting and commenting. Unfreeze, Escape, disable and dismiss must clean up and resume appropriate motion. This is visible DOM/animation freezing, not suspension of framework state or JavaScript timers.
 - **Current-page image context:** Actions → Add screenshot → drag → mandatory preview/privacy warnings/comment. Exercise Retake, Cancel/Escape, acknowledged Send, failure and retry without losing work. This is a DOM-rendered region of the current page, not arbitrary screen sharing, upload, paste or image-clipboard copy. See the [capture contract](../docs/screen-grab.md).
 - **Toolbar and recovery:** light/dark/system themes, history empty/populated/re-copy/clear, enable/disable, show/hide, native text-field shortcuts and permission failures. Verify 360px control legibility as well as clickability: pointer-events:none labels can obscure buttons without blocking clicks.
@@ -44,15 +44,21 @@ These are supported API examples to expose and verify, not a claim that every op
 
 ## StackBlitz delivery status and constraints
 
-**The canonical sources are not yet standalone StackBlitz projects.** Their `workspace:*` dependencies resolve the current local core/adapters, including unreleased fixes. Importing an example subfolder alone cannot access sibling workspace packages. Changing those ranges to the old published `0.1.6` packages would silently demonstrate different code.
+The canonical apps keep their `workspace:*` dependencies for repository development. The website now generates standalone SDK projects directly from their tracked delivery files through [`scripts/stackblitz-projects.mjs`](../scripts/stackblitz-projects.mjs), pinning Point Grab dependencies to the published **0.2.0** release. No generated app-source tree is maintained. Solid's inherited compiler options are flattened; its pre-JSX plugin is preserved. Angular's binary favicon is replaced with SVG because the SDK accepts text files only.
 
-Before restoring public “Open in StackBlitz” links:
+The homepage framework cards link directly to the seven saved, account-owned StackBlitz projects, with canonical source links retained alongside them. Their saved files and WebContainer startup/toolbars were verified; that is not exhaustive hosted feature or connected-MCP certification.
+
+On a local website preview, `/demos/react/` (or `angular`, `vue`, `svelte`, `web-components`, `solid`, `vanilla`) still provides a generated **Open in StackBlitz** action and a downloadable project payload. These generated projects are ephemeral until forked into a StackBlitz account; they are separate from the saved projects linked on the homepage.
+
+Importing an example subfolder from GitHub directly still cannot resolve sibling workspace packages. Do not change the canonical manifests to make subtree imports boot, or silently substitute an older release.
+
+When refreshing hosted demos or changing their delivery method:
 
 1. Use an explicit, verified dependency delivery method: either a working full-workspace import with the required package build/start flow, or a standalone export using a chosen matching package artifact/version. Any export is a generated delivery artifact, not a second maintained app. Do not publish packages or silently substitute an older release just to make an import boot.
 2. Verify each framework's actual toolchain in WebContainers, especially native build-tool dependencies and Solid's instrumentation. Solid also inherits `../../tsconfig.json`; a subtree export must supply its compiler settings rather than retaining a broken parent reference. Root-owned test tooling is not automatically included in a standalone project. Local builds alone do not prove this.
 3. Verify the real preview's clipboard, shortcut focus, hover/Freeze and image-preview behavior. Focus the preview rather than the code editor; use a popped-out preview if iframe permissions interfere, and document actual limitations.
 4. Run the browser-only journeys without implying that a backend is connected. Then separately verify the real connected workflow below.
-5. Save/update the account-owned project, read it back, and retain its verified URL. Only then wire the hosted link into the website. Until then, website cards link to these example sources rather than unverified or deleted projects.
+5. Verify the generated launcher in the actual hosted environment. If using a saved account-owned project instead, save/update it and read back its exact URL. Only then wire the verified destination into the website. Public GitHub imports and SDK-generated ephemeral projects do not require guessed account project IDs.
 
 ### Browser-only versus connected MCP/image workflows
 

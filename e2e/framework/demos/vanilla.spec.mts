@@ -48,7 +48,7 @@ test('a grab reflects the live player state, not the initial markup', async ({ p
   await page.getByRole('button', { name: 'Like' }).click();
   const title = await grab(page, page.locator('#track-title'));
   expect(title).toContain('Midnight Circuit');
-  expect(title).toMatch(/selector: div#track-title/);
+  expect(title).toMatch(/^target: div#track-title/m);
   const heart = await grab(page, page.getByRole('button', { name: 'Like' }));
   expect(heart).toContain('aria-pressed="true"');
   expect(heart).toContain('♥');

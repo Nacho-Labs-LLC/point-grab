@@ -6,7 +6,9 @@ The `@point-grab/mcp-server` package exposes point-grab's capture history to AI 
 
 MCP (Model Context Protocol) is a standard for connecting AI agents to external tools and data sources. An MCP server exposes "tools" that agents can call. The `@point-grab/mcp-server` exposes tools that let an agent query element captures from your running web app.
 
-The flow: you inspect an element in the browser, point-grab's webhook plugin POSTs the capture to the MCP server, and your AI agent queries the MCP server to get the context it needs to make changes.
+The default flow is pick → focused Add comment → Accept (continue capturing) → End Capture & Copy. Pick and incremental Accept/edit/delete do not forward text. After successful final clipboard completion, the webhook sends one best-effort text POST per surviving annotation. Explicit Copy Element/HTML also forward text; Styles and history re-copy do not. Text forwarding ignores HTTP/network failure, so clipboard success is not proof of remote persistence. Agents can query the rows that actually reached the server.
+
+Screenshots use a different contract: select a page region → review/Retake → optional comment → Send image + comment. Send awaits an image-capable acknowledgement; failure retains the preview/comment for retry. A timeout after persistence can leave a saved row and a retry can duplicate it. There is no global exactly-once guarantee or image clipboard write.
 
 ## Setup
 
@@ -62,7 +64,7 @@ Add to your Windsurf MCP configuration:
 
 By default, `point-grab` auto-registers an MCP webhook plugin that POSTs captures to `http://localhost:3456/inspect`. No additional browser configuration is needed.
 
-The built-in webhook only sends `html`, `componentName`, `filePath`, `line`, `column`, `selector`, `cssClasses`, `snippet`, and `componentStack`. The MCP server requires `html` and `componentName`, so captures without a resolved component name are copied locally but are not persisted to MCP history.
+The built-in text webhook sends `html`, `componentName`, `filePath`, `line`, `column`, `selector`, `cssClasses`, `snippet`, and `componentStack`. The server requires nonempty `html`; unresolved component/source metadata is accepted as null, not fabricated. The image webhook serializes context (excluding the live Element), including `screenGrab` and the summary snippet.
 
 If you disabled the auto-webhook (`mcpWebhook: false`), you can turn it off entirely:
 
@@ -73,7 +75,7 @@ import { init } from '@point-grab/core';
 const inspector = init();
 
 // Or explicitly disable it
-const inspector = init({ mcpWebhook: false });
+const withoutWebhook = init({ mcpWebhook: false });
 ```
 
 If you need a different webhook URL or want to include extra fields such as `framework` or `computedStyles`, register a custom plugin.
@@ -169,7 +171,7 @@ Get a specific capture by ID.
 |---|---|---|---|
 | `id` | `string` | **yes** | The capture entry ID (e.g., `"1714200000000-abc123"`) |
 
-Returns a single entry object (same shape as entries in `point_grab_search` results). Throws an error if the ID is not found.
+Returns MCP text content containing a single entry (same formatted shape as search results), with resource links. For a screenshot, the text metadata omits PNG base64 and an additional `image/png` image block carries the stored data. Missing IDs return a tool error.
 
 ### `point_grab_stats`
 
@@ -223,6 +225,7 @@ Get capture counts grouped by detected framework values present in stored histor
 |---|---|---|
 | `POINT_GRAB_PORT` | `3456` | HTTP port for the webhook listener |
 | `POINT_GRAB_HISTORY_PATH` | `~/.point-grab/history.json` | File path for persistent history |
+| `POINT_GRAB_ALLOWED_ORIGINS` | empty | Additional allowed capture origins, comma separated; local/LAN origins are accepted by default |
 
 ### Example with Custom Configuration
 
@@ -255,16 +258,16 @@ Or in your MCP config:
  Browser                     MCP Server                    AI Agent
  -------                     ----------                    --------
 
- 1. User holds Ctrl+B,
-    hovers, clicks element
+ 1. User enables capture,
+    hovers, picks element
          |
- 2. point-grab copies snippet
-    to clipboard
+ 2. Add comment → Accept
+    → End Capture & Copy
          |
  3. MCP webhook plugin
     fires onCopySuccess:
     POST /inspect ----------> 4. Validate payload
-    (HTTP, port 3456)            (requires html + componentName)
+    (best effort, port 3456)     (requires nonempty html)
                                  |
                              5. Serialize write to
                                 ~/.point-grab/history.json
@@ -296,7 +299,7 @@ Content-Type: application/json
 
 {
   "html": "<div>...</div>",           // required
-  "componentName": "UserCard",        // required
+  "componentName": "UserCard",        // optional/null when unresolved
   "filePath": "src/UserCard.tsx",     // optional
   "line": 18,                         // optional
   "column": null,                     // optional
@@ -314,9 +317,14 @@ Content-Type: application/json
 | Status | Meaning |
 |---|---|
 | `200 OK` | Capture stored successfully |
-| `400 Bad Request` | Missing required fields (`html`, `componentName`) |
-| `413 Payload Too Large` | Body exceeds 512 KB |
+| `400 Bad Request` | Missing nonempty `html` or invalid Screen Grab metadata/data |
+| `403 Forbidden` | Capture origin is not allowed |
+| `413 Payload Too Large` | Body exceeds 4 MiB |
 | `500 Internal Server Error` | Server error |
+
+Successful text responses contain `{success:true,id}`. Image responses additionally contain `imageAccepted:true`; a legacy text-only success is not an image acknowledgement. `GET /health` reports `imageSupport:true`.
+
+For images, `screenGrab` contains `mimeType:"image/png"`, canonical base64 `data`, integer PNG-header-matching `width`/`height`, nonnegative page-coordinate `region:{x,y,width,height}` with positive dimensions, and a string `comment`. Limits: 2 MiB decoded PNG, 8192 per dimension, 16,777,216 pixels and 10,000 UTF-16 comment units. These checks do not promise full PNG decoding or compositor-perfect rendering.
 
 ### Persistent History
 
@@ -333,7 +341,7 @@ The server creates the directory and file on first startup. Writes are serialize
 
 ### CORS
 
-The webhook endpoint includes CORS headers (`Access-Control-Allow-Origin: *`) so the browser-side webhook plugin can POST from any origin. Preflight `OPTIONS` requests return `204`.
+Allowed requests receive CORS headers reflecting their Origin (or `*` without one), with `Vary: Origin`. Localhost, local/test/internal domains and private/loopback IPv4 origins are accepted; additional origins require `POINT_GRAB_ALLOWED_ORIGINS`. Disallowed capture POSTs return 403. Preflight `OPTIONS` returns 204; this does not establish permission for a subsequent POST.
 
 ### Port Conflicts
 
@@ -343,11 +351,11 @@ If the configured port is already in use, the MCP server logs a warning but cont
 
 1. Start your web app in development mode
 2. The MCP server starts automatically with your AI agent (Claude Code, Cursor, etc.)
-3. Hold `Ctrl+B` in your browser
+3. Press `Ctrl+B` in your browser (or use toolbar Selection)
 4. Hover over the element you want to modify
-5. Click to capture -- it's copied to clipboard and sent to the MCP server
-6. Switch to your AI agent and ask it to modify the captured element
+5. Pick to open Add comment, enter an instruction, Accept; repeat as needed
+6. End Capture & Copy, then switch to your AI agent; remote forwarding is best effort
 7. The agent calls `point_grab_recent` to get the capture context
-8. The agent now knows the component name, source file, line number, HTML structure, and ancestor chain
+8. The agent reads the full saved HTML/instruction and available component/source/ancestor metadata; unavailable fields remain null
 
 No copy-pasting file paths. No describing the element in words. Point, click, and talk to your agent.

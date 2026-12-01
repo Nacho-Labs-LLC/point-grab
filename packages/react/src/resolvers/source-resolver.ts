@@ -1,6 +1,6 @@
 import { isServedModuleUrl, lookupOriginal, normalizeServedPath } from './source-map';
 
-interface FiberNode {
+export interface FiberNode {
   tag: number;
   type: unknown;
   return: FiberNode | null;
@@ -87,15 +87,17 @@ function getDebugStackSource(fiber: FiberNode): SourceResult | null {
     // A dev-server URL: positions refer to the transformed module, not the source.
     const original = lookupOriginal(source.filePath, source.line!, source.column!);
     if (original) return original;
-    // Map pending: right file, no (wrong) line. No map at all: best effort raw position.
+    // Pending, absent or unmapped: the transformed position is not an original
+    // coordinate. Retain the known file, never invent a plausible source line.
     const filePath = normalizeServedPath(source.filePath);
-    return original === null ? { ...source, filePath } : { filePath, line: null, column: null };
+    return { filePath, line: null, column: null };
   }
 
   return null;
 }
 
-function getDebugSource(fiber: FiberNode): SourceResult | null {
+/** Only this fiber's recorded creation site; never borrow an ancestor's source. */
+export function resolveFiberSource(fiber: FiberNode): SourceResult | null {
   if (fiber._debugSource) {
     return {
       filePath: fiber._debugSource.fileName ?? null,
@@ -112,14 +114,14 @@ export function resolveSource(element: Element): SourceResult {
   if (!fiber) return { filePath: null, line: null, column: null };
 
   // React 18 exposes _debugSource; React 19 replaced it with _debugStack.
-  const ownSource = getDebugSource(fiber);
+  const ownSource = resolveFiberSource(fiber);
   if (ownSource) return ownSource;
 
   // Walk up to find the nearest component with source info
   let current: FiberNode | null = fiber.return;
   while (current) {
     if (isComponentFiber(current)) {
-      const source = getDebugSource(current);
+      const source = resolveFiberSource(current);
       if (source) return source;
     }
     current = current.return;
@@ -128,7 +130,7 @@ export function resolveSource(element: Element): SourceResult {
   // Try _debugOwner chain as a fallback
   let owner = fiber._debugOwner ?? null;
   while (owner) {
-    const source = getDebugSource(owner);
+    const source = resolveFiberSource(owner);
     if (source) return source;
     owner = owner._debugOwner ?? null;
   }

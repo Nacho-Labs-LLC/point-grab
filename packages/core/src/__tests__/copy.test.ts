@@ -1,9 +1,43 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { buildElementContext } from '../clipboard/copy';
+import { buildElementContext, copyElement } from '../clipboard/copy';
+import { createPluginRegistry } from '../plugins/plugin-registry';
+import type { PointGrabAPI } from '../types';
 import type { ComponentResolver, SourceResolver, ClassFilter } from '../types';
 
 describe('buildElementContext', () => {
+  it('bounds the default copy path after transformation using live formatting options', async () => {
+    const element = document.createElement('button'); element.textContent = '😀'.repeat(1000);
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    const registry = createPluginRegistry(); const success = vi.fn();
+    const transform = vi.fn((text: string) => text + 'x'.repeat(20000));
+    registry.register({ name: 'test', hooks: { transformCopyContent: transform, onCopySuccess: success } }, {} as PointGrabAPI);
+    const result = await copyElement(element, { getComponentResolver: () => null, getSourceResolver: () => null,
+      getMaxContextLines: () => 20, getContextFormatOptions: () => ({ maxContextChars: 256, maxHtmlPreviewChars: 100 }), pluginRegistry: registry });
+    expect(result!.snippet.length).toBeLessThanOrEqual(256);
+    expect(result!.snippet).toContain('[context omitted]');
+    expect(result!.context.html).toBe(element.outerHTML);
+    expect(transform).toHaveBeenCalledTimes(1);
+    expect(success).toHaveBeenCalledWith(result!.snippet, result!.context, undefined);
+  });
+  it('uses explicit frame sources and never borrows host locations for unknown frames', () => {
+    const el = document.createElement('button');
+    const host = document.createElement('section');
+    const componentResolver: ComponentResolver = () => ({
+      name: 'Child', hostElement: null,
+      stack: [
+        { name: 'Child', hostElement: null, source: { filePath: 'Parent.tsx', line: 7, column: 2 } },
+        { name: 'Parent', hostElement: host, source: null },
+      ],
+    });
+    const sourceResolver: SourceResolver = vi.fn(() => ({ filePath: 'Selected.tsx', line: 99, column: 1 }));
+    expect(buildElementContext(el, componentResolver, sourceResolver).componentStack).toEqual([
+      { name: 'Child', filePath: 'Parent.tsx', line: 7, column: 2 },
+      { name: 'Parent', filePath: null, line: null, column: null },
+    ]);
+    expect(sourceResolver).toHaveBeenCalledTimes(1);
+  });
+
   it('builds basic element context without resolvers', () => {
     const el = document.createElement('div');
     el.id = 'test-id';

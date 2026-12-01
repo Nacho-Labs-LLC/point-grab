@@ -1,9 +1,18 @@
 import { defineConfig } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
+import { prepareSiteDemo } from "../scripts/prepare-site-demo.mjs";
 
 export default defineConfig({
   site: "https://point-grab.com",
   prefetch: true,
+  integrations: [{
+    name: "point-grab-canonical-live-demo",
+    hooks: {
+      "astro:config:setup": async ({ command }) => {
+        if (command === "dev" || command === "build") await prepareSiteDemo();
+      },
+    },
+  }],
   vite: {
     plugins: [tailwindcss()],
     optimizeDeps: {

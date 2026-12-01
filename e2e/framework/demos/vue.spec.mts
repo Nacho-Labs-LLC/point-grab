@@ -50,5 +50,5 @@ test('a grab inside the cart drawer resolves the CartItem component and file', a
   await page.getByRole('button', { name: 'Add to Cart', exact: true }).click();
   const snippet = await grab(page, page.locator('.cart-item-meta'));
   expect(snippet).toContain('Forest · M');
-  expect(snippet).toMatch(/^in CartItem at .*src\/CartItem\.vue$/m);
+  expect(snippet).toMatch(/^via: CartItem@[^\n]*src\/CartItem\.vue(?: > |$)/m);
 });

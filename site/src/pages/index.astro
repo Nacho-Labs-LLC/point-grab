@@ -6,8 +6,17 @@ import Badge from "../components/Badge.astro";
 import FrameworkIcon from "../components/FrameworkIcon.astro";
 import LiveDemo from "../components/LiveDemo.astro";
 
-// examples/ is the only demo source. Add hosted StackBlitz links after the
-// corresponding projects have been imported and verified, not guessed URLs.
+// Saved, account-owned StackBlitz projects; examples/ remains the only app source.
+const DEMOS = {
+  angular: "https://stackblitz.com/edit/stackblitz-starters-n3xbrkzx",
+  react: "https://stackblitz.com/edit/vitejs-vite-9ky7kb7q",
+  vue: "https://stackblitz.com/edit/vitejs-vite-skxynnxa",
+  svelte: "https://stackblitz.com/edit/vitejs-vite-f3qoc8pd",
+  webComponents: "https://stackblitz.com/edit/e1dewxx1",
+  vanilla: "https://stackblitz.com/edit/6368ng8c",
+  solid: "https://stackblitz.com/edit/mlmxgvvc",
+} as const;
+
 const DEMO_SOURCES = {
   angular: "https://github.com/Nacho-Labs-LLC/point-grab/tree/main/examples/angular",
   react: "https://github.com/Nacho-Labs-LLC/point-grab/tree/main/examples/react",
@@ -85,7 +94,7 @@ const DEMO_SOURCES = {
     </div>
 
     <div class="mx-auto mt-16 max-w-[var(--width-narrow)]">
-      <div class="grid gap-6 md:grid-cols-2">
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
         <!-- Without -->
         <div class="rounded-xl border border-border bg-bg p-6">
           <div class="mb-4 flex items-center gap-2">
@@ -176,7 +185,7 @@ const DEMO_SOURCES = {
           </div>
         </div>
         <p class="text-sm leading-relaxed text-text-muted">
-          Click to capture. Cleaned HTML, CSS selector, component ancestry, source file with line number — all on your clipboard instantly.
+          Click to open Add comment. Accept a note to copy the combined prompt, then End Capture &amp; Copy to finish. Context includes cleaned HTML, a selector and available component/source hints; unknown locations are not invented.
         </p>
       </div>
 
@@ -211,13 +220,13 @@ const DEMO_SOURCES = {
         Review multiple elements. Confirm once. Paste one perfect prompt.
       </h2>
       <p class="mx-auto mt-4 max-w-2xl text-lg text-text-muted">
-        This is the real showcase flow: hold the key, hover an element, click, choose <em>Add Comment</em>, keep reviewing more targets, then hit <em>Confirm &amp; Copy</em> once to send a single AI-ready batch to your clipboard.
+        Start capture, hover an element, and click to open its comment box immediately. Accept a note or Skip, keep reviewing more targets, then choose <em>End Capture &amp; Copy</em> to finish with one AI-ready batch.
       </p>
     </div>
 
     <div class="mx-auto mt-16 max-w-[var(--width-narrow)]">
       <!-- Before / After comparison -->
-      <div class="grid gap-6 md:grid-cols-2">
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
         <!-- Without comment -->
         <div class="rounded-xl border border-border bg-bg p-5">
           <div class="mb-3 flex items-center gap-2">
@@ -229,11 +238,10 @@ const DEMO_SOURCES = {
             </div>
             <span class="text-xs font-semibold uppercase tracking-wider text-text-faint">Standard grab</span>
           </div>
-          <pre class="overflow-x-auto rounded-lg bg-bg-muted p-4 text-xs leading-relaxed"><code><span class="text-text-faint">&lt;</span><span class="text-point-grab-blue">button</span> <span class="text-amber">class</span><span class="text-text-faint">=</span><span class="text-success">"btn-primary"</span><span class="text-text-faint">&gt;</span>
-  Submit Order
-<span class="text-text-faint">&lt;/</span><span class="text-point-grab-blue">button</span><span class="text-text-faint">&gt;</span>
-
-<span class="text-text-faint">in</span> <span class="text-[#a78bfa]">SubmitButton</span> <span class="text-text-faint">at</span> <span class="text-text-muted">src/components/SubmitButton.tsx</span><span class="text-text-faint">:</span><span class="text-amber">24</span></code></pre>
+          <pre class="overflow-x-auto rounded-lg bg-bg-muted p-4 text-xs leading-relaxed"><code><span class="text-text-faint">target:</span> button.btn-primary
+<span class="text-text-faint">source:</span> <span class="text-text-muted">src/components/SubmitButton.tsx:24</span>
+<span class="text-text-faint">via:</span> <span class="text-[#a78bfa]">SubmitButton</span>
+<span class="text-point-grab-blue">&lt;button class="btn-primary"&gt;Submit Order&lt;/button&gt;</span></code></pre>
           <p class="mt-3 text-xs text-text-faint">Your agent has the element — but not your intent.</p>
         </div>
 
@@ -247,14 +255,12 @@ const DEMO_SOURCES = {
             </div>
             <span class="text-xs font-semibold uppercase tracking-wider text-amber">With comment</span>
           </div>
-          <pre class="overflow-x-auto rounded-lg bg-bg-muted p-4 text-xs leading-relaxed"><code><span class="text-text-faint">&lt;</span><span class="text-point-grab-blue">button</span> <span class="text-amber">class</span><span class="text-text-faint">=</span><span class="text-success">"btn-primary"</span><span class="text-text-faint">&gt;</span>
-  Submit Order
-<span class="text-text-faint">&lt;/</span><span class="text-point-grab-blue">button</span><span class="text-text-faint">&gt;</span>
-
-<span class="text-text-faint">in</span> <span class="text-[#a78bfa]">SubmitButton</span> <span class="text-text-faint">at</span> <span class="text-text-muted">src/components/SubmitButton.tsx</span><span class="text-text-faint">:</span><span class="text-amber">24</span>
-
-<span class="text-text-faint">/*</span> <span class="text-amber">Comment:</span> <span class="text-text">Disable this button while the</span>
-<span class="text-text">form is submitting and show a spinner</span> <span class="text-text-faint">*/</span></code></pre>
+          <pre class="overflow-x-auto rounded-lg bg-bg-muted p-4 text-xs leading-relaxed"><code><span class="text-amber">#1 Disable this button while the
+form is submitting and show a spinner</span>
+<span class="text-text-faint">target:</span> button.btn-primary
+<span class="text-text-faint">source:</span> <span class="text-text-muted">src/components/SubmitButton.tsx:24</span>
+<span class="text-text-faint">via:</span> <span class="text-[#a78bfa]">SubmitButton</span>
+<span class="text-point-grab-blue">&lt;button class="btn-primary"&gt;Submit Order&lt;/button&gt;</span></code></pre>
           <p class="mt-3 text-xs text-amber">Your agent knows exactly what you want changed.</p>
         </div>
       </div>
@@ -265,7 +271,7 @@ const DEMO_SOURCES = {
           <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-point-grab-blue/10 text-xs font-bold text-point-grab-blue">1</div>
           <div>
             <div class="text-sm font-medium text-text-heading">Grab the first target</div>
-            <p class="mt-1 text-xs text-text-faint">Hover, click, then choose <em>Add Comment</em> from the context menu.</p>
+            <p class="mt-1 text-xs text-text-faint">Start capture, hover, and click. The comment box opens immediately.</p>
           </div>
         </div>
         <div class="flex items-start gap-3 rounded-lg border border-border bg-bg p-4">
@@ -285,8 +291,8 @@ const DEMO_SOURCES = {
         <div class="flex items-start gap-3 rounded-lg border border-border bg-bg p-4">
           <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-point-grab-blue/10 text-xs font-bold text-point-grab-blue">4</div>
           <div>
-            <div class="text-sm font-medium text-text-heading">Confirm &amp; Copy once</div>
-            <p class="mt-1 text-xs text-text-faint">Point-grab batches every reviewed element into one AI-ready prompt on your clipboard and through MCP.</p>
+            <div class="text-sm font-medium text-text-heading">End Capture &amp; Copy</div>
+            <p class="mt-1 text-xs text-text-faint">Accepted notes update your clipboard as you work. End capture to finalize the batch. Text forwarding is best-effort, not remote acknowledgement; screenshot Send separately waits for image acknowledgement and retains failed work. A timeout may follow persistence, so retry can duplicate an image.</p>
           </div>
         </div>
       </div>
@@ -427,6 +433,7 @@ const DEMO_SOURCES = {
           Reads the component tree via <code class="text-text-faint">window.ng</code> for component names and ancestry. Source locations are available when mappings are supplied.
         </p>
         <div class="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium">
+          <a href={DEMOS.angular} target="_blank" rel="noopener noreferrer" aria-label="Angular demo on StackBlitz" class="inline-flex min-h-11 items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">Open in StackBlitz →</a>
           <a href={DEMO_SOURCES.angular} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">
             Demo source
           </a>
@@ -449,6 +456,7 @@ const DEMO_SOURCES = {
           Walks the fiber tree via <code class="text-text-faint">__reactFiber$</code> for component names and <code class="text-text-faint">_debugSource</code> for file paths with line numbers.
         </p>
         <div class="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium">
+          <a href={DEMOS.react} target="_blank" rel="noopener noreferrer" aria-label="React demo on StackBlitz" class="inline-flex min-h-11 items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">Open in StackBlitz →</a>
           <a href={DEMO_SOURCES.react} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">
             Demo source
           </a>
@@ -468,6 +476,7 @@ const DEMO_SOURCES = {
           Traverses the Vue instance tree, resolving SFC file paths and stripping <code class="text-text-faint">data-v-*</code> scoped hashes.
         </p>
         <div class="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium">
+          <a href={DEMOS.vue} target="_blank" rel="noopener noreferrer" aria-label="Vue demo on StackBlitz" class="inline-flex min-h-11 items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">Open in StackBlitz →</a>
           <a href={DEMO_SOURCES.vue} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">
             Demo source
           </a>
@@ -487,6 +496,7 @@ const DEMO_SOURCES = {
           Reads <code class="text-text-faint">__svelte_meta</code> for component boundaries and <code class="text-text-faint">loc</code> for source mappings.
         </p>
         <div class="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium">
+          <a href={DEMOS.svelte} target="_blank" rel="noopener noreferrer" aria-label="Svelte demo on StackBlitz" class="inline-flex min-h-11 items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">Open in StackBlitz →</a>
           <a href={DEMO_SOURCES.svelte} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">
             Demo source
           </a>
@@ -506,6 +516,7 @@ const DEMO_SOURCES = {
           Pierces Shadow DOM boundaries and maps custom element tags back to their class definitions.
         </p>
         <div class="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium">
+          <a href={DEMOS.webComponents} target="_blank" rel="noopener noreferrer" aria-label="Web Components demo on StackBlitz" class="inline-flex min-h-11 items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">Open in StackBlitz →</a>
           <a href={DEMO_SOURCES.webComponents} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">
             Demo source
           </a>
@@ -525,6 +536,7 @@ const DEMO_SOURCES = {
           Uses build-time JSX instrumentation for component and source context, alongside native signals and control flow.
         </p>
         <div class="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium">
+          <a href={DEMOS.solid} target="_blank" rel="noopener noreferrer" aria-label="Solid demo on StackBlitz" class="inline-flex min-h-11 items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">Open in StackBlitz →</a>
           <a href={DEMO_SOURCES.solid} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">
             Demo source
           </a>
@@ -544,6 +556,7 @@ const DEMO_SOURCES = {
           Pure DOM inspection with CSS selector generation. Zero dependencies, works in any page.
         </p>
         <div class="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium">
+          <a href={DEMOS.vanilla} target="_blank" rel="noopener noreferrer" aria-label="Vanilla JS demo on StackBlitz" class="inline-flex min-h-11 items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">Open in StackBlitz →</a>
           <a href={DEMO_SOURCES.vanilla} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">
             Demo source
           </a>
