@@ -10,9 +10,15 @@ permissions:
   contents: read
 
 jobs:
-  framework-browser-regression:
+  # The full contract is over 2100 cases. Bound wall time by host, not by
+  # removing coverage or running several demo servers against the same port.
+  framework-demo:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [vanilla, react, vue, angular, svelte, web-components, solid]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6.1.1
@@ -24,8 +30,28 @@ jobs:
       # Build only packages, topologically and sequentially; don't start the demo fleet.
       - run: pnpm --filter './packages/**' --workspace-concurrency=1 run build
       - run: pnpm exec playwright install --with-deps chromium
-      - name: Seven real framework demos, one server and worker at a time
-        run: pnpm exec node scripts/verify-framework-matrix.mjs
+      - name: Real framework demo, one server and worker
+        run: pnpm exec node scripts/verify-framework-matrix.mjs "${{ matrix.framework }}"
+      - uses: actions/upload-artifact@v4
+        if: failure() || cancelled()
+        with:
+          name: framework-browser-failure-evidence-${{ matrix.framework }}
+          path: test-results/
+          retention-days: 7
+
+  shared-browser-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.22.3
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter './packages/**' --workspace-concurrency=1 run build
+      - run: pnpm exec playwright install --with-deps chromium
       - name: Shared current-page capture negative and clipboard regressions
         run: pnpm exec playwright test --config=playwright.page-capture.config.ts
       - name: Shared freeze lifecycle, hover, transition and WAAPI regressions
@@ -33,8 +59,25 @@ jobs:
       - name: Solid interactive storefront and mobile regressions
         run: pnpm exec playwright test --config=examples/solid/playwright.config.ts
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: failure() || cancelled()
         with:
-          name: framework-browser-failure-evidence
+          name: shared-browser-failure-evidence
           path: test-results/
           retention-days: 7
+
+  # Keep the existing check name as the all-partitions gate. always() ensures a
+  # failed/cancelled partition cannot turn this into a successful skipped job.
+  framework-browser-regression:
+    runs-on: ubuntu-latest
+    needs: [framework-demo, shared-browser-regression]
+    if: always()
+    steps:
+      - name: Require every browser partition
+        env:
+          FRAMEWORK_RESULT: ${{ needs.framework-demo.result }}
+          SHARED_RESULT: ${{ needs.shared-browser-regression.result }}
+        run: |
+          if [ "$FRAMEWORK_RESULT" != success ] || [ "$SHARED_RESULT" != success ]; then
+            echo "Browser partitions did not all succeed: frameworks=$FRAMEWORK_RESULT shared=$SHARED_RESULT"
+            exit 1
+          fi

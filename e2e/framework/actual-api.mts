@@ -1,10 +1,13 @@
 import {expect,type Page,type TestInfo} from '@playwright/test';
 import {createHash} from 'node:crypto';
+import {actualCoreUrl} from '../../scripts/framework-api-url.mjs';
 /** Observe the API of the ACTUAL host-initialized instance, without replacing modules,
  * init, resolvers, callbacks or creating a second instance. The breakpoint exists only
  * during ordinary initial showToolbar(), then is removed before any tested action. */
 export async function observeActualApi(page:Page,host:string,info:TestInfo){
- const url=host==='angular'?'http://127.0.0.1:5188/main.js':'http://127.0.0.1:5188/@fs/workspace/hermes-specialists/point-grab-implementation/staging/packages/core/dist/index.js';
+ const baseURL=info.project.use.baseURL;
+ if(!baseURL)throw new Error('Actual host API observation requires the configured baseURL');
+ const url=actualCoreUrl(host,baseURL);
  const response=await page.request.get(url);expect(response.ok()).toBe(true);
  const code=await response.text(),lines=code.split('\n');
  const matches=lines.map((line,i)=>line.trim()==='showToolbar() {'&&lines[i+1]?.includes('if (disposed)')?i+1:-1).filter(i=>i>=0);

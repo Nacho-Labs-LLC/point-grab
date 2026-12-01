@@ -91,7 +91,8 @@ test('recovery: denied clipboard confirmation preserves queued comments for a su
     Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: () => Promise.reject(new DOMException('Intentional test denial', 'NotAllowedError')) });
   });
   await toolbarButton(page, 'copyPrompt').click();
-  await expect(toast(page)).toContainText('Failed to copy');
+  // Match the actionable retained-notes receipt, not the legacy generic copy error.
+  await expect(toast(page)).toHaveText('Copy failed; review notes kept. Use End Capture to retry');
   await expect(toolbarButton(page, 'copyPrompt')).toHaveAccessibleName(/End Capture & Copy 1 reviewed element/);
   await checkpoint(page, 'intentional-clipboard-denial-queue-retained');
   await page.evaluate(() => (window as any).restoreClipboardForTest());
