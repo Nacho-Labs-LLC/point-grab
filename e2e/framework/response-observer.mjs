@@ -14,10 +14,14 @@ export function observeResponses(page, observe, accepts = () => true) {
     ));
   };
   page.on('request', listener);
-  return async () => {
-    page.off('request', listener);
+  const drain = async () => {
     const outcomes = await Promise.all(pending);
     const errors = outcomes.filter(result => !result.ok).map(result => result.error);
     if (errors.length) throw new AggregateError(errors, 'Response observation failed');
   };
+  // In-test checkpoints must not detach: later product actions can still POST.
+  return Object.assign(async () => {
+    page.off('request', listener);
+    await drain();
+  }, { drain });
 }

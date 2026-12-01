@@ -9,6 +9,26 @@ const deferred = () => {
   return { promise, resolve };
 };
 
+test('in-test drain retains admission for a later POST and reports its error at stop', async () => {
+  const page = new EventEmitter(), seen = [], first = deferred(), second = deferred();
+  const failure = new Error('later JSON failed');
+  const stop = observeResponses(page, async response => { seen.push(await response.json()); }, request => request.method() === 'POST');
+  page.emit('request', { method: () => 'POST', response: () => first.promise });
+  let drained = false;
+  const checkpoint = stop.drain().then(() => { drained = true; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(drained, false);
+  first.resolve({ json: async () => ({ id: 'first' }) });
+  await checkpoint;
+  assert.equal(page.listenerCount('request'), 1);
+  page.emit('request', { method: () => 'POST', response: () => second.promise });
+  second.resolve({ json: async () => { throw failure; } });
+  await new Promise(resolve => setImmediate(resolve));
+  await assert.rejects(stop, error => error instanceof AggregateError && error.errors[0] === failure);
+  assert.equal(page.listenerCount('request'), 0);
+  assert.deepEqual(seen, [{ id: 'first' }]);
+});
+
 test('response observer drains requests whose response arrives after stop', async () => {
   const page = new EventEmitter(), headers = deferred(), body = deferred(), seen = [];
   const stop = observeResponses(page, async response => { seen.push(await response.body()); });

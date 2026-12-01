@@ -3,4 +3,4 @@ export function observeResponses(
   page: Page,
   observe: (response: Response) => Promise<void>,
   accepts?: (request: Request) => boolean,
-): () => Promise<void>;
+): (() => Promise<void>) & { drain: () => Promise<void> };
