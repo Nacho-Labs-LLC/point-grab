@@ -28,7 +28,7 @@ import { createActionsMenu } from './toolbar/actions-menu';
 import { createCommentPopover } from './toolbar/comment-popover';
 import { copyLiveElement, copyElementHtml, copyElementStyles, copyWithComment, copyAnnotationsAsPrompt, showCaptureStatus } from './toolbar/copy-actions';
 import { createFreezeOverlay } from './overlay/freeze-overlay';
-import { showSelectFeedback, disposeFeedbackStyles } from './overlay/select-feedback';
+import { showSelectFeedback, clearSelectFeedback, disposeFeedbackStyles } from './overlay/select-feedback';
 import { TOOLBAR_TOAST_OFFSET } from './constants';
 import { createScreenGrab } from './screen-grab';
 import { createCaptureMarkers } from './overlay/capture-markers';
@@ -231,9 +231,6 @@ function createPointGrabInstance(options?: Partial<PointGrabOptions>): PointGrab
         (prev ?? Promise.resolve(!captureCopyFailed)).then(settle, () => settle(false));
       },
     };
-  }
-  function queueCaptureCopy(snapshot: Annotation[], emitHooks = false, barrier: Promise<unknown>[] = [...explicitWrites]): Promise<boolean> {
-    return reserveCaptureWrite(emitHooks, barrier).run(snapshot);
   }
   const captureMarkers = createCaptureMarkers(index => {
     if (finishingCapture || commentPopover.isVisible() || disposed || screenGrabBusy || !store.state.active || !store.state.options.enabled || !store.state.toolbar.visible) return;
@@ -508,7 +505,7 @@ function createPointGrabInstance(options?: Partial<PointGrabOptions>): PointGrab
   async function copyAnnotationsPrompt(): Promise<void> {
     if (finishingCapture || disposed) return;
     finishingCapture = true;
-    document.querySelectorAll('.point-grab-select-pill, .point-grab-select-flash').forEach(el => el.remove());
+    clearSelectFeedback();
     const needsWrite = annotations.length || captureWrite || captureCopyFailed;
     // An untouched empty capture performs no clipboard I/O: don't announce a copy.
     showCaptureStatus(needsWrite ? 'Copying reviewed prompt… Please wait' : 'Capture ended');

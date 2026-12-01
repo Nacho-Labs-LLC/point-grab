@@ -108,8 +108,13 @@ export function showSelectFeedback(element: Element, state?: 'added' | 'updated'
   const timer = setTimeout(cleanup, 1200);
 }
 
+/** Clear only feedback created by this module; matching host classes are not ownership. */
+export function clearSelectFeedback(): void {
+  for (const cleanup of activeFeedback) cleanup();
+}
+
 export function disposeFeedbackStyles(): void {
   // Remove only our live feedback, while its positioning stylesheet still exists.
-  for (const cleanup of activeFeedback) cleanup();
+  clearSelectFeedback();
   document.getElementById(STYLE_ID)?.remove();
 }
