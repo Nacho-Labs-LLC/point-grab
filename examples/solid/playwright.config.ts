@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 import { fileURLToPath } from "node:url";
-import { evidenceUse, evidenceReporters, runnerOutputDir } from "../../e2e/evidence";
+import { evidenceUse, evidenceSlowMo, evidenceReporters, runnerOutputDir } from "../../e2e/evidence";
 
 export default defineConfig({
   forbidOnly: Boolean(process.env.POINT_GRAB_EVIDENCE_DIR),
@@ -14,9 +14,10 @@ export default defineConfig({
     headless: true,
     viewport: { width: 1440, height: 1000 },
     permissions: ["clipboard-read", "clipboard-write"],
-    launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
-      ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
-      : {},
+    launchOptions: {
+      slowMo: evidenceSlowMo(),
+      ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}),
+    },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     ...evidenceUse(),

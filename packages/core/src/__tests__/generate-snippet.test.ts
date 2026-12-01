@@ -1,228 +1,53 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import { generateSnippet } from '../clipboard/generate-snippet';
-import type { ElementContext, ComponentStackEntry } from '../types';
+import type { ElementContext } from '../types';
 
-function makeContext(overrides: Partial<ElementContext> = {}): ElementContext {
-  return {
-    element: document.createElement('div'),
-    html: '<div>hello</div>',
-    componentName: null,
-    filePath: null,
-    line: null,
-    column: null,
-    componentStack: [],
-    selector: 'div',
-    cssClasses: [],
-    textContent: null,
-    ariaLabel: null,
-    role: null,
-    elementDescription: null,
-    ...overrides,
-  };
+export function makeContext(overrides: Partial<ElementContext> = {}): ElementContext {
+  return { element: document.createElement('button'), html: '<button>Save</button>',
+    componentName: null, filePath: null, line: null, column: null, componentStack: [],
+    selector: 'button.save', cssClasses: [], textContent: 'Save', ariaLabel: null,
+    role: null, elementDescription: "Button: 'Save'", ...overrides };
 }
 
-describe('generateSnippet', () => {
-  it('generates HTML-only snippet when no component info', () => {
-    const ctx = makeContext({ html: '<button>Click</button>', selector: '' });
-    const result = generateSnippet(ctx, 20);
-    expect(result).toBe('<button>Click</button>');
+describe('compact snippet', () => {
+  it('counts a name-only component against a zero-frame limit', () => {
+    expect(generateSnippet(makeContext({ componentName: 'Button' }), 20, [], { maxComponentFrames: 0 }))
+      .toBe('target: button.save\nvia: [1 frame omitted]\n<button>Save</button>');
   });
 
-  it('includes selector line', () => {
-    const ctx = makeContext({ selector: 'div.card#main' });
-    const result = generateSnippet(ctx, 20);
-    expect(result).toContain('selector: div.card#main');
+  it('keeps source and target recognizable when identifiers themselves exhaust the budget', () => {
+    const context = makeContext({ selector: 'button.' + 'long'.repeat(300), filePath: 'src/Button.tsx', line: 9 });
+    const result = generateSnippet(context, 20, [], { maxContextChars: 256 });
+    expect(result.length).toBeLessThanOrEqual(256);
+    expect(result).toContain('target: button.');
+    expect(result).toContain('source: src/Button.tsx:9');
+    expect(result).toContain('[context omitted]');
   });
 
-  it('includes element description when present', () => {
-    const ctx = makeContext({ elementDescription: "Button: 'Submit'" });
-    const result = generateSnippet(ctx, 20);
-    expect(result).toContain("Button: 'Submit'");
+  it('bounds all generated text with explicit omissions and keeps Unicode intact', () => {
+    const context = makeContext({ html: '😀'.repeat(1000), selector: 'button.save',
+      filePath: 'src/Button.tsx', line: 9 });
+    const result = generateSnippet(context, 20, [], { maxContextChars: 256, maxHtmlPreviewChars: 801, maxComponentFrames: 0 });
+    expect(result.length).toBeLessThanOrEqual(256);
+    expect(result).toMatch(/^target: button.save\nsource: src\/Button.tsx:9/);
+    expect(result).toContain('[context omitted]');
+    expect(result).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u);
+    expect(generateSnippet(context, NaN, [], { maxContextChars: NaN })).toContain('😀');
+    expect(generateSnippet(context, 20, [], { maxContextChars: -1 }).length).toBeLessThanOrEqual(256);
   });
 
-  it('includes component name and file path', () => {
-    const ctx = makeContext({
-      html: '<div>test</div>',
-      componentName: 'AppComponent',
-      filePath: 'src/app/app.component.ts',
-      line: 10,
-      column: 5,
-    });
-    const result = generateSnippet(ctx, 20);
-
-    expect(result).toContain('<div>test</div>');
-    expect(result).toContain('in AppComponent');
-    expect(result).toContain('at src/app/app.component.ts:10:5');
+  it('honors frame and HTML limits without changing raw input or emitting empty descriptions', () => {
+    const context = makeContext({ html: '<div>\nline two\n</div>', selector: '', componentName: '',
+      componentStack: [{ name: 'Child', filePath: null, line: null, column: null }] });
+    expect(generateSnippet(context, 1, [], { maxComponentFrames: 0 })).toBe('via: [1 frame omitted]\n<div>\n[HTML omitted]');
+    expect(generateSnippet(makeContext({ selector: '', elementDescription: 'ignored' }), 20)).toBe('<button>Save</button>');
+    expect(context.html).toContain('line two');
   });
-
-  it('includes component name without file path', () => {
-    const ctx = makeContext({ componentName: 'MyComponent', selector: '' });
-    const result = generateSnippet(ctx, 20);
-
-    expect(result).toContain('in MyComponent');
-    expect(result).not.toContain('at');
-  });
-
-  it('includes file path without component name', () => {
-    const ctx = makeContext({
-      filePath: 'src/app.ts',
-      line: 5,
-      selector: '',
-    });
-    const result = generateSnippet(ctx, 20);
-
-    expect(result).toContain('at src/app.ts:5');
-    expect(result).not.toContain('in ');
-  });
-
-  it('includes component stack trace', () => {
-    const stack: ComponentStackEntry[] = [
-      { name: 'ChildComponent', filePath: 'src/child.ts', line: 3, column: 1 },
-      { name: 'ParentComponent', filePath: 'src/parent.ts', line: 10, column: null },
-      { name: 'AppComponent', filePath: 'src/app.ts', line: null, column: null },
-    ];
-    const ctx = makeContext({
-      html: '<span>hi</span>',
-      componentStack: stack,
-    });
-    const result = generateSnippet(ctx, 20);
-
-    expect(result).toContain('in ChildComponent at src/child.ts:3:1');
-    expect(result).toContain('in ParentComponent at src/parent.ts:10');
-    expect(result).toContain('in AppComponent at src/app.ts');
-  });
-
-  it('prefers component stack over componentName/filePath', () => {
-    const stack: ComponentStackEntry[] = [
-      { name: 'Inner', filePath: 'inner.ts', line: 1, column: null },
-    ];
-    const ctx = makeContext({
-      componentName: 'Outer',
-      filePath: 'outer.ts',
-      line: 99,
-      column: null,
-      componentStack: stack,
-    });
-    const result = generateSnippet(ctx, 20);
-
-    expect(result).toContain('in Inner at inner.ts:1');
-    expect(result).not.toContain('Outer');
-  });
-
-  it('respects maxLines truncation', () => {
-    const multilineHtml = Array.from({ length: 10 }, (_, i) => `  <line${i}/>`).join('\n');
-    const ctx = makeContext({ html: multilineHtml, selector: '' });
-    const result = generateSnippet(ctx, 3);
-
-    const lines = result.split('\n');
-    // 3 HTML lines + "  ..." truncation line
-    expect(lines.length).toBe(4);
-    expect(lines[3]).toBe('  ...');
-  });
-
-  it('does not truncate when HTML is within maxLines', () => {
-    const html = '<div>\n  <span>hi</span>\n</div>';
-    const ctx = makeContext({ html, selector: '' });
-    const result = generateSnippet(ctx, 10);
-
-    expect(result).not.toContain('...');
-    expect(result).toBe(html);
-  });
-
-  it('cleans framework attributes from HTML when cleaners provided', () => {
-    const html = '<div _nghost-abc-123="">content</div>';
-    const cleaners = [
-      { pattern: /\s_ng(host|content)-[a-z0-9-]+="[^"]*"/gi, replacement: '' },
-      { pattern: /\s_ng(host|content)-[a-z0-9-]+/gi, replacement: '' },
-    ];
-    const ctx = makeContext({ html, selector: '' });
-    const result = generateSnippet(ctx, 20, cleaners);
-
-    expect(result).toBe('<div>content</div>');
-    expect(result).not.toContain('_nghost');
-  });
-
-  it('passes through HTML unchanged when no cleaners provided', () => {
-    const html = '<div _nghost-abc-123="">content</div>';
-    const ctx = makeContext({ html, selector: '' });
-    const result = generateSnippet(ctx, 20);
-
-    expect(result).toBe(html);
-  });
-
-  it('handles null fields gracefully', () => {
-    const ctx = makeContext({
-      componentName: null,
-      filePath: null,
-      line: null,
-      column: null,
-      componentStack: [],
-      selector: '',
-    });
-    const result = generateSnippet(ctx, 20);
-
-    // Should just be the HTML, no location info
-    expect(result).toBe('<div>hello</div>');
-  });
-
-  it('handles stack entry with null filePath', () => {
-    const stack: ComponentStackEntry[] = [
-      { name: 'Comp', filePath: null, line: null, column: null },
-    ];
-    const ctx = makeContext({ componentStack: stack });
-    const result = generateSnippet(ctx, 20);
-
-    expect(result).toContain('in Comp');
-    expect(result).not.toContain('at');
-  });
-
-  it('ignores column when line is null', () => {
-    const ctx = makeContext({
-      filePath: 'src/app.ts',
-      line: null,
-      column: 15,
-      selector: '',
-    });
-    const result = generateSnippet(ctx, 20);
-
-    expect(result).toContain('at src/app.ts');
-    expect(result).not.toContain(':15');
-  });
-
-  it('handles empty component stack entries gracefully', () => {
-    const stack: ComponentStackEntry[] = [
-      { name: '', filePath: null, line: null, column: null },
-    ];
-    const ctx = makeContext({
-      html: '<div>hello</div>',
-      selector: '',
-      componentStack: stack
-    });
-    const result = generateSnippet(ctx, 20);
-
-    // Only HTML should be output, as the stack entry yields empty location string
-    expect(result).toBe('<div>hello</div>\n');
-  });
-
-  it('leads with the picked element\'s own source line when it differs from the component host', () => {
-    const ctx = makeContext({
-      html: '<button>Add</button>', selector: '', filePath: 'src/App.tsx', line: 98, column: 7,
-      componentStack: [
-        { name: 'ProductCard', filePath: 'src/App.tsx', line: 72, column: 5 },
-        { name: 'App', filePath: 'src/App.tsx', line: 300, column: 3 },
-      ],
-    });
-    expect(generateSnippet(ctx, 20).split('\n').slice(-3)).toEqual([
-      'at src/App.tsx:98:7', 'in ProductCard at src/App.tsx:72:5', 'in App at src/App.tsx:300:3',
-    ]);
-  });
-
-  it('does not repeat the location when the picked element is the component host', () => {
-    const ctx = makeContext({
-      html: '<article></article>', selector: '', filePath: 'src/App.tsx', line: 72, column: 5,
-      componentStack: [{ name: 'ProductCard', filePath: 'src/App.tsx', line: 72, column: 5 }],
-    });
-    expect(generateSnippet(ctx, 20)).not.toContain('\nat src/App.tsx:72:5');
+  it('puts target and strongest known source before bounded lineage and HTML without redundant descriptions', () => {
+    const context = makeContext({ filePath: 'src/App.tsx', line: 98, column: 7,
+      componentStack: ['Child', 'Parent', 'App', 'Root'].map((name, i) => ({ name, filePath: 'src/App.tsx', line: i + 1, column: null })) });
+    expect(generateSnippet(context, 20)).toBe('target: button.save\nsource: src/App.tsx:98:7\nvia: Child@src/App.tsx:1 > Parent@src/App.tsx:2 > App@src/App.tsx:3 > [1 frame omitted]\n<button>Save</button>');
+    expect(context.componentStack).toHaveLength(4);
   });
 });

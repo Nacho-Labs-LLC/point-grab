@@ -3,6 +3,9 @@ export const codePointGrabOptions = `interface PointGrabOptions {
   activationMode: 'hold' | 'toggle';
   keyHoldDuration: number;
   maxContextLines: number;
+  maxContextChars?: number;      // generated context, default 12000
+  maxComponentFrames?: number;   // default 3
+  maxHtmlPreviewChars?: number;  // default 800; Copy HTML unaffected
   enabled: boolean;
   enableInInputs: boolean;
   devOnly: boolean;
@@ -219,6 +222,9 @@ inspector.toggle(); // now inactive`;
 
 export const codeSetOptions = `inspector.setOptions({
   maxContextLines: 50,
+  maxContextChars: 6000,
+  maxComponentFrames: 3,
+  maxHtmlPreviewChars: 800,
   themeMode: 'light',
 });`;
 

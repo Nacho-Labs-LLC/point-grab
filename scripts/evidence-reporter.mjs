@@ -12,7 +12,7 @@ export function serializeError(error) {
 /** Copies onTestEnd, after context teardown, before another runner clears test-results. */
 export default class EvidenceReporter {
   constructor({ suite, outputDir }) {
-    if (!/^(site|framework-[a-z-]+|page-capture|freeze|solid-storefront)$/.test(suite)) throw new Error(`Invalid evidence suite: ${suite}`);
+    if (!/^(site|framework-[a-z-]+|page-capture|freeze|capture-session|solid-storefront)$/.test(suite)) throw new Error(`Invalid evidence suite: ${suite}`);
     this.suite = suite;
     this.outputDir = resolve(outputDir);
     this.dir = join(this.outputDir, suite);

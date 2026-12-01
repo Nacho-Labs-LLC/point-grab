@@ -24,7 +24,7 @@ test('feed: timed banner, reposts, real replies and retained state across views'
   await checkpoint(page, 'feed-timed-two-new-posts-banner');
   const bannerGrab = await grab(page, banner);
   expect(bannerGrab).toContain('2 new posts');
-  expect(bannerGrab).toMatch(/^in NewPostsBanner at src\/App\.jsx:\d+:\d+$/m);
+  expect(bannerGrab).toMatch(/^via: NewPostsBanner@src\/App\.jsx:\d+:\d+(?: > |$)/m);
   await test.info().attach('feed-timed-banner-grab', { body: bannerGrab, contentType: 'text/plain' });
   await expect(banner).toBeVisible(); // Grabbing must not run the dismissal handler.
   await banner.click();
@@ -75,7 +75,7 @@ test('feed: timed banner, reposts, real replies and retained state across views'
   await checkpoint(page, 'feed-reply-sent-visible-text-and-count');
   const replyGrab = await grab(page, mia.locator('.posted-reply'));
   expect(replyGrab).toContain(message);
-  expect(replyGrab).toMatch(/^in Post at src\/App\.jsx:\d+:\d+$/m);
+  expect(replyGrab).toMatch(/^via: Post@src\/App\.jsx:\d+:\d+(?: > |$)/m);
   await test.info().attach('feed-posted-reply-grab', { body: replyGrab, contentType: 'text/plain' });
 
   await reply.click();

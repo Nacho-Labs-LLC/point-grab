@@ -3,6 +3,7 @@ dist/
 .turbo/
 .cache/
 site/.astro/
+site/public/demo/
 test-results/
 playwright-report/
 *.tsbuildinfo

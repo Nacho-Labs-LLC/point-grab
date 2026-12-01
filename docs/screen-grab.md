@@ -7,7 +7,7 @@
 3. Inspect the mandatory **Review screenshot** preview and warnings, then add a comment. This is a **DOM-rendered approximation**, not a browser-compositor/OS screenshot.
 4. **Send image + comment** (or Ctrl/Cmd+Enter in the comment field) explicitly submits the selected PNG, region metadata and comment to the configured image transport and waits for acknowledgement. Retake returns to selection; Cancel/Escape discards unsent pixels. Controls lock during Send because closing cannot undo a pending server write. Failures retain the preview/comment for retry.
 
-Capture is restricted to the current page, not other tabs or arbitrary applications. Native text/input copy, paste, element Comment/Confirm & Copy and queued comments are separate flows. Screenshot capture neither reads nor writes the clipboard; image clipboard Copy is not implemented.
+Capture is restricted to the current page, not other tabs or arbitrary applications. Native text/input copy, paste, element Accept → End Capture & Copy and queued comments are separate flows. Screenshot entry retains accepted comments but suspends the picker/markers; explicitly resume selection afterward to edit or Finish. Cancel/success releases screenshot freeze without automatically restoring the old comment Freeze state. Screenshot capture neither reads nor writes the clipboard; image clipboard Copy is not implemented.
 
 ## Freeze lifecycle (separate from rasterization)
 
@@ -53,7 +53,9 @@ Server options in `packages/mcp-server/src/server.ts`:
 - `POINT_GRAB_ALLOWED_ORIGINS` adds comma-separated, exact Origin strings. Add only trusted pages: captures flow into agent context. Origin filtering is not authentication; non-browser clients can omit/spoof Origin. Do not expose the listener to untrusted networks.
 - Server host/port settings **do not change the browser plugin's fixed URL**. For a different destination, disable `mcpWebhook` and register exactly one plugin with `hooks.onScreenGrab(context, snippet): Promise<void>`. Resolve only after acknowledgement; reject on failure. No `onCopySuccess` fires for screenshot submission.
 
-The envelope uses `html: '<!-- Screen Grab -->'`, `selector: 'screen-region'`, null source/component fields and `screenGrab: { mimeType: 'image/png', data: '<base64 without prefix>', width, height, region: { x, y, width, height }, comment }`. The server validates PNG signature/IHDR/base64 and metadata under a 4 MiB HTTP cap. Images persist in normal history (up to 50 captures); `POINT_GRAB_HISTORY_PATH` overrides its location.
+The envelope uses `html: '<!-- Screen Grab -->'`, `selector: 'screen-region'`, null source/component fields and `screenGrab: { mimeType: 'image/png', data: '<base64 without prefix>', width, height, region: { x, y, width, height }, comment }`. The server validates PNG signature/IHDR/base64 and metadata under a 4 MiB HTTP cap. Images persist in server history (up to 50 captures by default); `POINT_GRAB_HISTORY_PATH` overrides its location. Browser history is separate: up to 50 newest-first successful explicit Element texts and acknowledged screenshot text summaries, without PNG/base64. History re-copy uses saved text; Clear History does not delete server records or accepted annotations.
+
+Text forwarding is best-effort and does not await an image-style acknowledgement: clipboard/Finish success does not prove remote persistence. Offline, HTTP and partial delivery failures do not undo a successful copy, and there is no automatic remote retry. Image timeout after persistence is uncertain: a retry can create another ID with the same PNG; no deduplication or exactly-once guarantee is provided.
 
 `point_grab_get` returns an MCP **image content block**; recent/search return metadata/comments, and capture resources include an image/png blob. External AI-client display and installed stdio packaging need separate end-to-end verification.
 

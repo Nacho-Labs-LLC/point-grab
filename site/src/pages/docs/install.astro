@@ -304,6 +304,24 @@ yarn add @point-grab/core`} lang="bash" />
               <td class="px-4 py-3 text-text-muted">Max lines of HTML in the copied snippet</td>
             </tr>
             <tr class="border-b border-border/50">
+              <td class="px-4 py-3 font-mono text-amber">maxContextChars</td>
+              <td class="px-4 py-3 font-mono text-text-faint">number</td>
+              <td class="px-4 py-3 font-mono text-text-faint">12000</td>
+              <td class="px-4 py-3 text-text-muted">Generated characters per copy/batch, excluding full instructions; minimum 256 and enough item/omission scaffolding for every instruction</td>
+            </tr>
+            <tr class="border-b border-border/50 bg-bg-raised/50">
+              <td class="px-4 py-3 font-mono text-amber">maxComponentFrames</td>
+              <td class="px-4 py-3 font-mono text-text-faint">number</td>
+              <td class="px-4 py-3 font-mono text-text-faint">3</td>
+              <td class="px-4 py-3 text-text-muted">Nearest component ancestors in copied text; omitted frames are counted</td>
+            </tr>
+            <tr class="border-b border-border/50">
+              <td class="px-4 py-3 font-mono text-amber">maxHtmlPreviewChars</td>
+              <td class="px-4 py-3 font-mono text-text-faint">number</td>
+              <td class="px-4 py-3 font-mono text-text-faint">800</td>
+              <td class="px-4 py-3 text-text-muted">HTML preview characters; explicit Copy HTML stays complete</td>
+            </tr>
+            <tr class="border-b border-border/50">
               <td class="px-4 py-3 font-mono text-amber">enabled</td>
               <td class="px-4 py-3 font-mono text-text-faint">boolean</td>
               <td class="px-4 py-3 font-mono text-text-faint">true</td>

@@ -62,7 +62,18 @@ export type ClassFilter = (className: string) => boolean;
 /** A regex/replacer pair for cleaning framework-specific attributes from HTML. */
 export type HtmlCleaner = { pattern: RegExp; replacement: string };
 
-export interface PointGrabOptions {
+/** Generated context only; full user instructions are never charged or truncated. */
+export interface ContextFormatOptions {
+  /** UTF-16 character budget. Default 12000; finite values clamp to at least 256.
+   * Very large batches also reserve the minimum numbered-id/omission scaffolding. */
+  maxContextChars?: number;
+  /** Nearest component frames. Default 3. */
+  maxComponentFrames?: number;
+  /** HTML preview character cap. Default 800. Copy HTML is unaffected. */
+  maxHtmlPreviewChars?: number;
+}
+
+export interface PointGrabOptions extends ContextFormatOptions {
   /**
    * Keyboard shortcut to activate: one key plus optional Ctrl/Meta(Cmd)/Alt(Option)/Shift,
    * e.g. "Ctrl+Shift+X" or "Alt+G". Modifiers must match exactly.
@@ -160,7 +171,12 @@ export type PluginCleanup = () => void;
 export type ComponentResolver = (element: Element) => {
   name: string | null;
   hostElement: Element | null;
-  stack?: Array<{ name: string; hostElement: Element | null }>;
+  stack?: Array<{
+    name: string;
+    hostElement: Element | null;
+    /** Recorded component source. Explicit null means unknown; do not borrow a host location. */
+    source?: ReturnType<SourceResolver>;
+  }>;
 } | null;
 
 export type SourceResolver = (element: Element) => {
@@ -186,4 +202,11 @@ export interface PointGrabAPI {
   getHistory(): HistoryEntry[];
   clearHistory(): void;
   dispose(): void;
+}
+/** Canonical snapshot emitted as `point-grab:capture-session` on window. */
+export interface CaptureSessionEventDetail {
+  action: 'accepted' | 'skipped' | 'updated' | 'ended';
+  annotationCount: number;
+  annotations: Annotation[];
+  target?: ElementContext;
 }
