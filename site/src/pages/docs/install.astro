@@ -202,6 +202,16 @@ yarn add @point-grab/core`} lang="bash" />
         </p>
       </div>
 
+      <!-- Solid: setup target for the homepage framework selector. -->
+      <div id="solid" class="mt-12">
+        <h3 class="text-xl font-semibold">Solid</h3>
+        <CodeBlock class="mt-4" code="npm install @point-grab/core @point-grab/solid" />
+        <p class="mt-4 text-text-muted">Initialize in your app entry point before rendering:</p>
+        <CodeBlock class="mt-3" lang="typescript" code={`import { initPointGrabSolid } from '@point-grab/solid';
+
+initPointGrabSolid();`} />
+      </div>
+
       <!-- Web Components -->
       <div id="web-components" class="mt-12">
         <h3 class="text-xl font-semibold flex items-center gap-2">
