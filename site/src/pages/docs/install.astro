@@ -1,14 +1,13 @@
 ---
-import Base from "../../layouts/Base.astro";
+import Base from "../../layouts/Docs.astro";
 import Section from "../../components/Section.astro";
 import CodeBlock from "../../components/CodeBlock.astro";
+import DocsTabs from "../../components/DocsTabs.astro";
 
 // Code samples as variables so Vite's dep scanner doesn't try to resolve them
 const vanillaCode = `import { init } from '@point-grab/core';
 
-const inspector = init();
-
-// Or with options
+// Browser entry point. Dispose this instance on integration teardown.
 const inspector = init({
   activationMode: 'toggle',
   themeMode: 'light',
@@ -23,12 +22,13 @@ function App() {
   return <div>...</div>;
 }`;
 
-const angularCode = `import { bootstrapApplication } from '@angular/platform-browser';
+const angularCode = `import { isDevMode } from '@angular/core';
+import { bootstrapApplication } from '@angular/platform-browser';
 import { initPointGrabAngular } from '@point-grab/angular';
 import { appConfig } from './app/app.config';
 import { App } from './app/app';
 
-initPointGrabAngular({ activationMode: 'hold', devOnly: false });
+if (isDevMode()) initPointGrabAngular();
 bootstrapApplication(App, appConfig).catch((err) => console.error(err));`;
 
 const vueCode = `import { createApp } from 'vue';
@@ -50,7 +50,8 @@ const svelteCode = `<script>
 
 const wcCode = `import { initPointGrabWebComponents } from '@point-grab/web-components';
 
-initPointGrabWebComponents();
+const inspector = initPointGrabWebComponents();
+// On integration teardown: disposePointGrab() from the same package.
 // or: initPointGrabWebComponents({ activationMode: 'toggle' })`;
 
 const configCode = `import { init } from '@point-grab/core';
@@ -69,14 +70,13 @@ const inspector = init({
     <div class="mx-auto max-w-3xl">
       <h1 class="text-4xl font-bold">Installation</h1>
       <p class="mt-4 text-lg text-text-muted">
-        Get point-grab running in your project in under a minute.
+        Add inspection to an existing development app. Choose one framework below; do not initialize core again alongside an adapter.
       </p>
 
       <!-- Table of contents -->
       <nav class="mt-8 rounded-xl border border-border bg-bg-raised p-6">
         <h2 class="text-xs font-semibold uppercase tracking-wider text-text-faint mb-3">On this page</h2>
         <ul class="space-y-1 text-sm">
-          <li><a href="#quick-start" class="text-point-grab-blue hover:underline">Quick start</a></li>
           <li><a href="#framework-setup" class="text-point-grab-blue hover:underline">Framework setup</a></li>
           <li><a href="#mcp-server" class="text-point-grab-blue hover:underline">MCP server setup</a></li>
           <li><a href="#configuration" class="text-point-grab-blue hover:underline">Configuration</a></li>
@@ -86,34 +86,18 @@ const inspector = init({
     </div>
   </Section>
 
-  <!-- Quick start -->
-  <Section id="quick-start" padding="md">
-    <div class="mx-auto max-w-3xl">
-      <h2 class="text-2xl font-bold">Quick start</h2>
-      <p class="mt-3 text-text-muted">Install the core package:</p>
-
-      <CodeBlock class="mt-4" code={`# npm
-npm install @point-grab/core
-
-# pnpm
-pnpm add @point-grab/core
-
-# yarn
-yarn add @point-grab/core`} lang="bash" />
-
-      <p class="mt-4 text-sm text-text-faint">
-        The core package works with any framework or plain HTML. Framework adapters add component name resolution and source file mapping.
-      </p>
-    </div>
-  </Section>
-
   <!-- Framework setup -->
   <Section id="framework-setup" padding="md" background="raised">
     <div class="mx-auto max-w-3xl">
-      <h2 class="text-2xl font-bold">Framework setup</h2>
+      <span id="quick-start"></span><h2 class="text-2xl font-bold">Framework setup</h2>
+      <p class="mt-3 text-text-muted">Use a browser entry point, not server rendering, and your app's development guard. The Angular example uses isDevMode(). These snippets integrate with an existing app, not a new project scaffold.</p>
+      <p class="mt-3 text-sm text-text-faint">This guide describes the current checkout. npm/CDN and saved StackBlitz projects use published packages, which may lag comment-first capture and image Send. Core's devOnly checks globalThis.__POINT_GRAB_DEV__ (absent means enabled); it is not automatic production exclusion. Keep initialization behind your app's development guard.</p>
+      <DocsTabs id="install" label="Framework setup" tabs={[
+        {id:'vanilla-js',label:'Vanilla JS'}, {id:'react',label:'React'}, {id:'angular',label:'Angular'}, {id:'vue',label:'Vue'}, {id:'svelte',label:'Svelte'}, {id:'solid',label:'Solid'}, {id:'web-components',label:'Web Components'}
+      ]}>
 
       <!-- Vanilla JS -->
-      <div id="vanilla-js" class="mt-10">
+      <div id="vanilla-js" role="tabpanel" aria-labelledby="install-tab-vanilla-js" tabindex="0">
         <h3 class="text-xl font-semibold flex items-center gap-2">
           <span class="inline-flex h-6 w-6 items-center justify-center rounded bg-amber/10 text-xs font-bold text-amber">JS</span>
           Vanilla JS
@@ -127,12 +111,14 @@ yarn add @point-grab/core`} lang="bash" />
   PointGrab.init();
 </script>`} />
 
-        <p class="mt-4 text-text-muted">Or use the ES module import for bundler setups:</p>
+        <p class="mt-4 text-text-muted">Or install the core package for a bundler setup:</p>
+        <CodeBlock class="mt-3" code="npm install @point-grab/core" />
+        <p class="mt-4 text-text-muted">Then initialize it in your app entry point:</p>
         <CodeBlock class="mt-3" lang="typescript" filename="main.ts" code={vanillaCode} />
       </div>
 
       <!-- React -->
-      <div id="react" class="mt-12">
+      <div id="react" role="tabpanel" aria-labelledby="install-tab-react" tabindex="0">
         <h3 class="text-xl font-semibold flex items-center gap-2">
           <span class="inline-flex h-6 w-6 items-center justify-center rounded bg-point-grab-blue/10 text-xs font-bold text-point-grab-blue">Re</span>
           React
@@ -143,13 +129,13 @@ yarn add @point-grab/core`} lang="bash" />
         </p>
         <CodeBlock class="mt-3" lang="tsx" filename="App.tsx" code={reactCode} />
         <p class="mt-3 text-sm text-text-faint">
-          Resolves component names from React fiber tree, source locations from <code class="text-amber">_debugSource</code>.
+          Mount this hook once at the root. It returns null on first render, then the API, and disposes on unmount. Initial options are read once; use api?.setOptions() for later changes. Source hints use React 18 <code class="text-amber">_debugSource</code> or React 19 debug stacks; unmapped dev-server coordinates remain unknown.
           Strips <code class="text-amber">data-reactroot</code> and <code class="text-amber">data-reactid</code> attributes.
         </p>
       </div>
 
       <!-- Angular -->
-      <div id="angular" class="mt-12">
+      <div id="angular" role="tabpanel" aria-labelledby="install-tab-angular" tabindex="0">
         <h3 class="text-xl font-semibold flex items-center gap-2">
           <span class="inline-flex h-6 w-6 items-center justify-center rounded bg-error/10 text-xs font-bold text-error">Ng</span>
           Angular
@@ -162,12 +148,12 @@ yarn add @point-grab/core`} lang="bash" />
         <p class="mt-3 text-sm text-text-faint">
           Uses <code class="text-amber">window.ng.getComponent()</code> and <code class="text-amber">window.ng.getOwningComponent()</code> for resolution.
           Strips <code class="text-amber">ng-*</code> classes and <code class="text-amber">_nghost-*</code> / <code class="text-amber">_ngcontent-*</code> attributes.
-          Auto-disabled in production via <code class="text-amber">ngDevMode</code>.
+          The default guard checks ngDevMode when present; devOnly: false bypasses it. Direct init does not provide POINT_GRAB_API for injection: use providePointGrab() in bootstrap providers for DI. Use disposePointGrab() from this package on teardown.
         </p>
       </div>
 
       <!-- Vue -->
-      <div id="vue" class="mt-12">
+      <div id="vue" role="tabpanel" aria-labelledby="install-tab-vue" tabindex="0">
         <h3 class="text-xl font-semibold flex items-center gap-2">
           <span class="inline-flex h-6 w-6 items-center justify-center rounded bg-success/10 text-xs font-bold text-success">Vu</span>
           Vue
@@ -179,13 +165,13 @@ yarn add @point-grab/core`} lang="bash" />
         <CodeBlock class="mt-3" lang="typescript" filename="main.ts" code={vueCode} />
         <p class="mt-3 text-sm text-text-faint">
           Resolves components via <code class="text-amber">__vueParentComponent</code>.
-          Source paths from <code class="text-amber">type.__file</code>.
+          Source paths from <code class="text-amber">type.__file</code> (no runtime line/column guarantee). The plugin disposes on app.unmount(). In component setup, inject&lt;PointGrabAPI&gt;('$point-grab') may be undefined; import inject from vue and the API type from @point-grab/core.
           Strips <code class="text-amber">data-v-*</code> scoped style attributes.
         </p>
       </div>
 
       <!-- Svelte -->
-      <div id="svelte" class="mt-12">
+      <div id="svelte" role="tabpanel" aria-labelledby="install-tab-svelte" tabindex="0">
         <h3 class="text-xl font-semibold flex items-center gap-2">
           <span class="inline-flex h-6 w-6 items-center justify-center rounded bg-amber/10 text-xs font-bold text-amber-bright">Sv</span>
           Svelte
@@ -196,14 +182,29 @@ yarn add @point-grab/core`} lang="bash" />
         </p>
         <CodeBlock class="mt-3" lang="svelte" filename="+layout.svelte" code={svelteCode} />
         <p class="mt-3 text-sm text-text-faint">
-          Svelte 5: reads <code class="text-amber">__svelte_meta</code> for component names and source locations.
+          Attach the action once at the root; it disposes on destruction and has no update handler for changed options. Svelte 5: reads <code class="text-amber">__svelte_meta</code> when supplied by the compiler for component names and source locations.
           Svelte 4: uses <code class="text-amber">__svelte_component</code>.
           Strips <code class="text-amber">s-*</code> and <code class="text-amber">svelte-*</code> classes and attributes.
         </p>
       </div>
 
+      <div id="solid" role="tabpanel" aria-labelledby="install-tab-solid" tabindex="0">
+        <h3 class="text-xl font-semibold">Solid</h3>
+        <CodeBlock class="mt-4" code="npm install @point-grab/core @point-grab/solid" />
+        <p class="mt-4 text-text-muted">Initialize in your app entry point:</p>
+        <CodeBlock class="mt-3" lang="typescript" filename="index.tsx" code={`import { initPointGrabSolid } from '@point-grab/solid';
+
+initPointGrabSolid();`} />
+        <p class="mt-3 text-sm text-text-muted">For source context, put this transform before the Solid compiler in your existing Vite config:</p>
+        <CodeBlock class="mt-3" lang="typescript" filename="vite.config.ts" code={`import { defineConfig } from 'vite';
+import solid from 'vite-plugin-solid';
+import pointGrabSolid from '@point-grab/solid/vite';
+
+export default defineConfig({ plugins: [pointGrabSolid(), solid()] });`} />
+        <p class="mt-3 text-sm text-text-muted">The transform runs only in Vite serve mode. Metadata follows annotated DOM ancestry and lexical JSX context, not a complete Solid owner graph. Use disposePointGrab() from @point-grab/solid on integration teardown. See the <a class="text-point-grab-blue hover:underline" href="https://github.com/Nacho-Labs-LLC/point-grab/blob/main/docs/solid-support.md">Solid setup and limits</a>.</p>
+      </div>
       <!-- Web Components -->
-      <div id="web-components" class="mt-12">
+      <div id="web-components" role="tabpanel" aria-labelledby="install-tab-web-components" tabindex="0">
         <h3 class="text-xl font-semibold flex items-center gap-2">
           <span class="inline-flex h-6 w-6 items-center justify-center rounded bg-point-grab-blue/10 text-xs font-bold text-point-grab-blue-bright">WC</span>
           Web Components
@@ -214,56 +215,26 @@ yarn add @point-grab/core`} lang="bash" />
         <p class="mt-3 text-sm text-text-faint">
           Detects custom elements via <code class="text-amber">customElements.get()</code>.
           Pierces Shadow DOM boundaries using <code class="text-amber">deepElementFromPoint()</code>.
-          Serializes shadow trees for captured HTML.
+          Exports shadow serialization utilities; ordinary core context uses the selected element's outerHTML, not a complete shadow-tree dump. Closed roots are inaccessible.
           Source locations from <code class="text-amber">Constructor.__source</code> or global <code class="text-amber">__POINT_GRAB_WC_SOURCE_MAP__</code>.
         </p>
       </div>
+      </DocsTabs>
+      <p class="mt-6 text-text-muted">Try it: hold Ctrl+B, hover, then click to open a comment editor. Accept a note or Skip, then select more targets without holding the shortcut. End Capture &amp; Copy finishes the prompt. Use Actions → Copy Element for immediate text without comments. Clipboard access requires HTTPS or localhost and browser permission; failed Finish retains notes for retry. See <a href="/docs/features#comment-mode" class="text-point-grab-blue hover:underline">capture and recovery</a>.</p>
     </div>
   </Section>
 
-  <!-- MCP server setup -->
   <Section id="mcp-server" padding="md">
-    <div class="mx-auto max-w-3xl">
-      <h2 class="text-2xl font-bold">MCP server setup</h2>
-      <p class="mt-3 text-text-muted">
-        The MCP server connects point-grab to AI coding agents. Install globally or use <code class="text-amber">npx</code>:
-      </p>
-      <CodeBlock class="mt-4" code="npm install -g @point-grab/mcp-server" />
-
-      <h3 class="text-lg font-semibold mt-8">Claude Code</h3>
-      <CodeBlock class="mt-3" code="claude mcp add point-grab -- npx @point-grab/mcp-server" />
-
-      <p class="mt-4 text-text-muted">Or add to your project's <code class="text-amber">.mcp.json</code>:</p>
-      <CodeBlock class="mt-3" lang="json" filename=".mcp.json" code={`{
-  "mcpServers": {
-    "point-grab": {
-      "command": "npx",
-      "args": ["@point-grab/mcp-server"]
-    }
-  }
-}`} />
-
-      <h3 class="text-lg font-semibold mt-8">Cursor</h3>
-      <p class="mt-2 text-text-muted">Add to <code class="text-amber">.cursor/mcp.json</code>:</p>
-      <CodeBlock class="mt-3" lang="json" filename=".cursor/mcp.json" code={`{
-  "mcpServers": {
-    "point-grab": {
-      "command": "npx",
-      "args": ["@point-grab/mcp-server"]
-    }
-  }
-}`} />
-
-      <p class="mt-6 text-sm text-text-faint">
-        See the <a href="/docs/mcp" class="text-point-grab-blue hover:underline">MCP Integration</a> page for available tools, webhook details, and environment variables.
-      </p>
+    <div class="mx-auto max-w-3xl rounded-xl border border-border bg-bg-raised p-6">
+      <h2 class="text-xl font-bold">Connect your AI agent</h2>
+      <p class="mt-3 text-text-muted">Clipboard capture works on its own. For agent access, choose your client in the <a class="text-point-grab-blue hover:underline" href="/docs/mcp#setup-claude-code">MCP setup guide →</a></p>
     </div>
   </Section>
 
   <!-- Configuration -->
   <Section id="configuration" padding="md" background="raised">
     <div class="mx-auto max-w-3xl">
-      <h2 class="text-2xl font-bold">Configuration</h2>
+      <details><summary><h2 class="text-2xl font-bold">Configuration</h2></summary><div class="reference-body">
       <p class="mt-3 text-text-muted">
         Pass options to <code class="text-amber">init()</code> or any framework adapter's init function. All properties are optional.
       </p>
@@ -280,6 +251,12 @@ yarn add @point-grab/core`} lang="bash" />
           </thead>
           <tbody>
             <tr class="border-b border-border/50">
+              <td class="px-4 py-3 font-mono text-amber">freezeKey</td>
+              <td class="px-4 py-3 font-mono text-text-faint">string</td>
+              <td class="px-4 py-3 font-mono text-text-faint">'F'</td>
+              <td class="px-4 py-3 text-text-muted">Single key to toggle Freeze while selecting or toolbar is visible; ignored in editable targets</td>
+            </tr>
+            <tr class="border-b border-border/50">
               <td class="px-4 py-3 font-mono text-amber">activationKey</td>
               <td class="px-4 py-3 font-mono text-text-faint">string</td>
               <td class="px-4 py-3 font-mono text-text-faint">"Ctrl+B"</td>
@@ -289,7 +266,7 @@ yarn add @point-grab/core`} lang="bash" />
               <td class="px-4 py-3 font-mono text-amber">activationMode</td>
               <td class="px-4 py-3 font-mono text-text-faint">'hold' | 'toggle'</td>
               <td class="px-4 py-3 font-mono text-text-faint">'hold'</td>
-              <td class="px-4 py-3 text-text-muted">Hold key to keep active, or toggle per press</td>
+              <td class="px-4 py-3 text-text-muted">Hold activates on keydown; toggle on keyup. Comment capture persists after hold-key release.</td>
             </tr>
             <tr class="border-b border-border/50">
               <td class="px-4 py-3 font-mono text-amber">keyHoldDuration</td>
@@ -302,6 +279,24 @@ yarn add @point-grab/core`} lang="bash" />
               <td class="px-4 py-3 font-mono text-text-faint">number</td>
               <td class="px-4 py-3 font-mono text-text-faint">20</td>
               <td class="px-4 py-3 text-text-muted">Max lines of HTML in the copied snippet</td>
+            </tr>
+            <tr class="border-b border-border/50">
+              <td class="px-4 py-3 font-mono text-amber">maxContextChars</td>
+              <td class="px-4 py-3 font-mono text-text-faint">number</td>
+              <td class="px-4 py-3 font-mono text-text-faint">12000</td>
+              <td class="px-4 py-3 text-text-muted">Generated characters per copy/batch, excluding full instructions; minimum 256 and enough item/omission scaffolding for every instruction</td>
+            </tr>
+            <tr class="border-b border-border/50 bg-bg-raised/50">
+              <td class="px-4 py-3 font-mono text-amber">maxComponentFrames</td>
+              <td class="px-4 py-3 font-mono text-text-faint">number</td>
+              <td class="px-4 py-3 font-mono text-text-faint">3</td>
+              <td class="px-4 py-3 text-text-muted">Nearest component ancestors in copied text; omitted frames are counted</td>
+            </tr>
+            <tr class="border-b border-border/50">
+              <td class="px-4 py-3 font-mono text-amber">maxHtmlPreviewChars</td>
+              <td class="px-4 py-3 font-mono text-text-faint">number</td>
+              <td class="px-4 py-3 font-mono text-text-faint">800</td>
+              <td class="px-4 py-3 text-text-muted">HTML preview characters; explicit Copy HTML stays complete</td>
             </tr>
             <tr class="border-b border-border/50">
               <td class="px-4 py-3 font-mono text-amber">enabled</td>
@@ -319,7 +314,7 @@ yarn add @point-grab/core`} lang="bash" />
               <td class="px-4 py-3 font-mono text-amber">devOnly</td>
               <td class="px-4 py-3 font-mono text-text-faint">boolean</td>
               <td class="px-4 py-3 font-mono text-text-faint">true</td>
-              <td class="px-4 py-3 text-text-muted">Disable in production (returns a no-op API)</td>
+              <td class="px-4 py-3 text-text-muted">Core returns a no-op when globalThis.__POINT_GRAB_DEV__ is false; absent means enabled. Adapter guards differ; not a security boundary.</td>
             </tr>
             <tr class="border-b border-border/50 bg-bg-raised/50">
               <td class="px-4 py-3 font-mono text-amber">showToolbar</td>
@@ -337,7 +332,7 @@ yarn add @point-grab/core`} lang="bash" />
               <td class="px-4 py-3 font-mono text-amber">mcpWebhook</td>
               <td class="px-4 py-3 font-mono text-text-faint">boolean</td>
               <td class="px-4 py-3 font-mono text-text-faint">true</td>
-              <td class="px-4 py-3 text-text-muted">Auto-register MCP webhook plugin (POSTs to localhost:3456)</td>
+              <td class="px-4 py-3 text-text-muted">Register the built-in plugin at initialization (localhost:3456). Later setOptions changes do not add/remove it; unregisterPlugin('mcp-webhook') removes it.</td>
             </tr>
             <tr class="border-b border-border/50">
               <td class="px-4 py-3 font-mono text-amber">classFilters</td>
@@ -357,15 +352,16 @@ yarn add @point-grab/core`} lang="bash" />
 
       <p class="mt-6 text-text-muted">Example with multiple options:</p>
       <CodeBlock class="mt-3" lang="typescript" code={configCode} />
+</div></details>
     </div>
   </Section>
 
   <!-- Build plugins -->
   <Section id="build-plugins" padding="md">
     <div class="mx-auto max-w-3xl">
-      <h2 class="text-2xl font-bold">Build plugins</h2>
+      <details><summary><h2 class="text-2xl font-bold">Build plugins</h2></summary><div class="reference-body">
       <p class="mt-3 text-text-muted">
-        Source file resolution requires build-time injection of location data. Each framework adapter uses a different strategy:
+        Source hints require metadata, not just an installed adapter. Missing names or coordinates remain null. Locations can describe a component declaration or creation site rather than the exact selected template element.
       </p>
 
       <div class="mt-6 overflow-x-auto rounded-xl border border-border">
@@ -380,12 +376,12 @@ yarn add @point-grab/core`} lang="bash" />
           <tbody>
             <tr class="border-b border-border/50">
               <td class="px-4 py-3 font-mono text-amber">Angular</td>
-              <td class="px-4 py-3 text-text-muted">Global <code class="text-text-faint font-mono">__POINT_GRAB_SOURCE_MAP__</code> injected by build plugin</td>
+              <td class="px-4 py-3 text-text-muted">Global <code class="text-text-faint font-mono">__POINT_GRAB_SOURCE_MAP__</code>, keyed by component name; your integration must supply it. Runtime debug APIs alone do not supply template positions.</td>
               <td class="px-4 py-3 text-text-muted">Yes</td>
             </tr>
             <tr class="border-b border-border/50 bg-bg-raised/50">
               <td class="px-4 py-3 font-mono text-amber">React</td>
-              <td class="px-4 py-3 text-text-muted"><code class="text-text-faint font-mono">fiber._debugSource</code> (built into React dev mode)</td>
+              <td class="px-4 py-3 text-text-muted">React 18 <code class="text-text-faint font-mono">fiber._debugSource</code>; React 19 debug stacks with asynchronous source-map lookup. Missing maps retain a file hint, not invented coordinates.</td>
               <td class="px-4 py-3 text-text-muted">Yes</td>
             </tr>
             <tr class="border-b border-border/50">
@@ -399,6 +395,11 @@ yarn add @point-grab/core`} lang="bash" />
               <td class="px-4 py-3 text-text-muted">Yes</td>
             </tr>
             <tr>
+              <td class="px-4 py-3 font-mono text-amber">Solid</td>
+              <td class="px-4 py-3 text-text-muted">@point-grab/solid/vite before vite-plugin-solid; intrinsic JSX locations and lexical names, annotated DOM ancestry only</td>
+              <td class="px-4 py-3 text-text-muted">Serve only</td>
+            </tr>
+            <tr>
               <td class="px-4 py-3 font-mono text-amber">Web Components</td>
               <td class="px-4 py-3 text-text-muted"><code class="text-text-faint font-mono">Constructor.__source</code> or <code class="text-text-faint font-mono">__POINT_GRAB_WC_SOURCE_MAP__</code></td>
               <td class="px-4 py-3 text-text-muted">Yes</td>
@@ -408,8 +409,9 @@ yarn add @point-grab/core`} lang="bash" />
       </div>
 
       <p class="mt-4 text-sm text-text-faint">
-        All source location data is stripped in production builds. Adapters gracefully return <code class="text-amber">null</code> when source info is unavailable.
+        Do not assume production strips manually supplied maps or Constructor.__source. Adapters return <code class="text-amber">null</code> for unavailable fields; keep debug instrumentation and initialization development-only yourself.
       </p>
+</div></details>
     </div>
   </Section>
 

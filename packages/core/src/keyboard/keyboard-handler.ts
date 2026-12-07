@@ -19,6 +19,8 @@ export interface KeyboardHandlerDeps {
   getEnableInInputs: () => boolean;
   onActivate: () => void;
   onDeactivate: () => void;
+  /** Toggle-mode second shortcut: force suspend even when hold release would preserve capture/freeze. */
+  onSuspend?: () => void;
   isActive: () => boolean;
 }
 
@@ -172,7 +174,7 @@ export function createKeyboardHandler(deps: KeyboardHandlerDeps): KeyboardHandle
       if (!toggleArmed) return;
       toggleArmed = false;
       if (deps.isActive()) {
-        deps.onDeactivate();
+        (deps.onSuspend ?? deps.onDeactivate)();
       } else {
         deps.onActivate();
       }

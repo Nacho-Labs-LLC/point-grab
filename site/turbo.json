@@ -1,0 +1,9 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/prepare-site-demo.mjs", "$TURBO_ROOT$/scripts/stackblitz-projects.mjs"],
+      "outputs": ["dist/**", "public/demo/**"]
+    }
+  }
+}

@@ -1,0 +1,50 @@
+---
+interface Props { id: string; label: string; tabs: { id: string; label: string }[]; }
+const { id, label, tabs } = Astro.props;
+---
+<div class="docs-tabs mt-6 overflow-hidden rounded-xl border border-border bg-bg" data-docs-tabs>
+  <div class="flex flex-wrap gap-1 border-b border-border bg-bg-muted p-2" role="tablist" aria-label={label}>
+    {tabs.map((tab, index) => <button type="button" role="tab" id={`${id}-tab-${tab.id}`} aria-controls={tab.id} aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? 0 : -1} class="docs-tab min-h-11 rounded-lg px-3 py-2 text-sm font-medium">{tab.label}</button>)}
+  </div>
+  <slot />
+</div>
+<style>
+  .docs-tab { color: var(--color-text-muted); }
+  .docs-tab:hover { color: var(--color-text-heading); }
+  .docs-tab[aria-selected="true"] { color: var(--color-point-grab-blue); background: var(--color-bg); box-shadow: inset 0 0 0 1px var(--color-border-bright); }
+  .docs-tab:focus-visible { outline: 2px solid var(--color-point-grab-blue); outline-offset: 2px; }
+  .docs-tabs :global([role="tabpanel"]) { padding: 1.5rem; min-width: 0; scroll-margin-top: 6rem; }
+  @media (max-width: 500px) { .docs-tabs :global([role="tabpanel"]) { padding: 1rem; } }
+</style>
+<script>
+  document.querySelectorAll<HTMLElement>('[data-docs-tabs]').forEach(root => {
+    const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')!));
+    function select(index: number) {
+      tabs.forEach((tab, i) => { tab.setAttribute('aria-selected', String(i === index)); tab.tabIndex = i === index ? 0 : -1; });
+      panels.forEach((panel, i) => { if (panel) panel.hidden = i !== index; });
+    }
+    function followHash() {
+      const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      const index = panels.findIndex(panel => panel && target && (panel === target || panel.contains(target)));
+      if (index >= 0) { select(index); requestAnimationFrame(() => target?.scrollIntoView()); }
+    }
+    select(0);
+    followHash();
+    window.addEventListener('hashchange', followHash);
+    document.addEventListener('click', event => {
+      const anchor = (event.target as Element | null)?.closest('a[href]');
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      const url = new URL(anchor.href);
+      if (url.origin === location.origin && url.pathname === location.pathname && url.hash === location.hash) followHash();
+    });
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => select(index));
+      tab.addEventListener('keydown', event => {
+        const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index - 1 + tabs.length) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
+        if (next < 0) return;
+        event.preventDefault(); select(next); tabs[next].focus();
+      });
+    });
+  });
+</script>

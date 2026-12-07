@@ -11,9 +11,11 @@
     "clean": "rm -rf dist .astro"
   },
   "dependencies": {
+    "@stackblitz/sdk": "1.11.1",
     "astro": "^7.4.13"
   },
   "devDependencies": {
+    "point-grab-example-vanilla": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3"

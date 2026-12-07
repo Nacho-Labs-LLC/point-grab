@@ -1,8 +1,12 @@
 export const codePointGrabOptions = `interface PointGrabOptions {
   activationKey: string;
+  freezeKey: string;            // default 'F'
   activationMode: 'hold' | 'toggle';
   keyHoldDuration: number;
   maxContextLines: number;
+  maxContextChars?: number;      // generated context, default 12000
+  maxComponentFrames?: number;   // default 3
+  maxHtmlPreviewChars?: number;  // default 800; Copy HTML unaffected
   enabled: boolean;
   enableInInputs: boolean;
   devOnly: boolean;
@@ -14,6 +18,7 @@ export const codePointGrabOptions = `interface PointGrabOptions {
 }`;
 
 export const codeElementContext = `interface ElementContext {
+  screenGrab?: ScreenGrab;
   element: Element;
   html: string;
   componentName: string | null;
@@ -44,6 +49,7 @@ export const codeHistoryEntry = `interface HistoryEntry {
 }
 
 interface HistoryContext {
+  screenGrab?: ScreenGrabSummary; // PNG metadata only, no base64
   html: string;
   componentName: string | null;
   filePath: string | null;
@@ -56,7 +62,17 @@ interface HistoryContext {
   ariaLabel: string | null;
   role: string | null;
   elementDescription: string | null;
-}`;
+}
+
+interface ScreenGrab {
+  mimeType: 'image/png';
+  data: string; // base64 without a data URL prefix
+  width: number;
+  height: number; // PNG pixels
+  region: { x: number; y: number; width: number; height: number }; // document CSS pixels
+  comment: string;
+}
+type ScreenGrabSummary = Omit<ScreenGrab, 'data'>;`;
 
 export const codePlugin = `interface Plugin {
   name: string;
@@ -86,7 +102,11 @@ export const codeTheme = `interface Theme {
 export const codeResolvers = `type ComponentResolver = (element: Element) => {
   name: string | null;
   hostElement: Element | null;
-  stack?: Array<{ name: string; hostElement: Element | null }>;
+  stack?: Array<{
+    name: string;
+    hostElement: Element | null;
+    source?: ReturnType<SourceResolver>; // explicit null: unknown, do not borrow host source
+  }>;
 } | null;
 
 type SourceResolver = (element: Element) => {
@@ -102,6 +122,7 @@ type ClassFilter = (className: string) => boolean;
 type HtmlCleaner = { pattern: RegExp; replacement: string };`;
 
 export const codePluginHooks = `interface PluginHooks {
+  onScreenGrab?(context: ElementContext, snippet: string): Promise<void>;
   onActivate?(): void;
   onDeactivate?(): void;
   onElementHover?(element: Element): void;
@@ -118,7 +139,7 @@ export const codeExecOrder = `activate()
 [hover]
   -> plugin1.onElementHover(el) -> plugin2.onElementHover(el)
 
-[click]
+[explicit Actions -> Copy Element, not the default comment-first pick]
   -> buildElementContext()
   -> plugin1.onElementSelect(ctx) -> plugin2.onElementSelect(ctx)
   -> plugin1.onBeforeCopy(ctx)    -> plugin2.onBeforeCopy(ctx)
@@ -127,6 +148,17 @@ export const codeExecOrder = `activate()
   -> navigator.clipboard.writeText(finalText)
      success: plugin1.onCopySuccess(text, ctx) -> plugin2.onCopySuccess(text, ctx)
      failure: plugin1.onCopyError(error)       -> plugin2.onCopyError(error)
+
+Comment capture:
+  pick -> build context -> open editor (no copy hooks)
+  Accept/edit/delete -> transform each item -> clipboard (no success hooks)
+  successful End -> onCopySuccess(itemText, context, comment) per survivor
+  failed End -> retain notes for retry (no onCopyError hook on this path)
+
+Screenshot Send:
+  await exactly one onScreenGrab(context, summary)
+  resolve -> save local text summary; reject -> retain preview/comment
+  no text-copy hooks or image clipboard write
 
 deactivate()
   -> plugin1.onDeactivate() -> plugin2.onDeactivate()
@@ -219,6 +251,9 @@ inspector.toggle(); // now inactive`;
 
 export const codeSetOptions = `inspector.setOptions({
   maxContextLines: 50,
+  maxContextChars: 6000,
+  maxComponentFrames: 3,
+  maxHtmlPreviewChars: 800,
   themeMode: 'light',
 });`;
 

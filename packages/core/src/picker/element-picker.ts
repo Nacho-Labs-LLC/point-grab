@@ -26,52 +26,64 @@ export interface ElementPickerDeps {
 export function createElementPicker(deps: ElementPickerDeps): ElementPicker {
   let hoveredElement: Element | null = null;
   let listening = false;
+  let disposed = false;
+  let generation = 0;
+  // A callback can deactivate and explicitly reactivate synchronously. That does not
+  // grant the old event permission to continue in the new activation.
+  const isCurrent = (turn: number): boolean => listening && !disposed && turn === generation;
 
-  function resolveComponentName(el: Element): string | null {
+  function resolveComponentName(el: Element, turn: number): string | null {
     const resolver = deps.getComponentResolver();
-    if (!resolver) return null;
-
+    if (!isCurrent(turn) || !resolver) return null;
     const result = resolver(el);
-    return result?.name ?? null;
+    return isCurrent(turn) ? result?.name ?? null : null;
   }
 
-  function resolveSourcePath(el: Element): string | null {
+  function resolveSourcePath(el: Element, turn: number): string | null {
     const resolver = deps.getSourceResolver();
-    if (!resolver) return null;
-
+    if (!isCurrent(turn) || !resolver) return null;
     const result = resolver(el);
-    if (!result?.filePath) return null;
-
+    if (!isCurrent(turn) || !result?.filePath) return null;
     let path = result.filePath;
-    if (result.line != null) {
-      path += `:${result.line}`;
-    }
+    if (result.line != null) path += `:${result.line}`;
     return path;
   }
 
-  function elementAtPoint(x: number, y: number): Element | null {
-    // Temporarily hide freeze overlay so elementFromPoint can see through it
+  function elementAtPoint(x: number, y: number, turn: number): Element | null {
+    // Temporarily hide freeze overlay so elementFromPoint can see through it.
     const freezeEl = deps.getFreezeElement?.();
+    if (!isCurrent(turn)) return null;
     if (freezeEl) freezeEl.style.pointerEvents = 'none';
     const customFn = deps.getElementFromPoint?.();
+    if (!isCurrent(turn)) return null;
     const target = customFn ? customFn(x, y) : document.elementFromPoint(x, y);
+    if (!isCurrent(turn)) return null;
     if (freezeEl) freezeEl.style.pointerEvents = 'auto';
     return target;
   }
 
   function handleMouseMove(e: MouseEvent): void {
-    const target = elementAtPoint(e.clientX, e.clientY);
-    if (!target || deps.overlay.isOverlayElement(target)) return;
+    const turn = generation;
+    if (!isCurrent(turn)) return;
+    const target = elementAtPoint(e.clientX, e.clientY, turn);
+    if (!isCurrent(turn) || !target || deps.overlay.isOverlayElement(target)) return;
     if (deps.crosshair.isCrosshairElement(target)) return;
     if (deps.isToolbarElement?.(target)) return;
-    if (target === hoveredElement) return;
+    if (!isCurrent(turn) || target === hoveredElement) return;
 
     hoveredElement = target;
-    const componentName = resolveComponentName(target);
-    const sourcePath = resolveSourcePath(target);
+    const componentName = resolveComponentName(target, turn);
+    if (!isCurrent(turn)) return;
+    const sourcePath = resolveSourcePath(target, turn);
+    if (!isCurrent(turn)) return;
     const filters = deps.getClassFilters?.() ?? [];
-    const cssClasses = filterFrameworkClasses(target.classList, filters);
+    if (!isCurrent(turn)) return;
+    // Also stop callbacks inside the shared utility's multi-class/filter iteration.
+    const cssClasses = filterFrameworkClasses(target.classList, filters.map(filter =>
+      name => isCurrent(turn) && filter(name)));
+    if (!isCurrent(turn)) return;
     deps.overlay.show(target, componentName, sourcePath, cssClasses);
+    if (!isCurrent(turn)) return;
     deps.onHover(target);
   }
 
@@ -80,36 +92,38 @@ export function createElementPicker(deps: ElementPickerDeps): ElementPicker {
   }
 
   function handleClick(e: MouseEvent): void {
-    // The event's real target is authoritative: a coordinate lookup can disagree (e.g. while
-    // a popover fades in), and swallowing a click meant for our own UI turns "Add to Review"
-    // into a plain grab.
-    // The freeze layer is excluded: it covers the page, and clicks through it are picks.
+    const turn = generation;
+    if (!isCurrent(turn)) return;
+    // The real event target is authoritative; hit-testing may disagree during a fade.
+    // The freeze layer covers the page and must still permit picks through it.
     const hit = e.composedPath()[0];
     const freezeEl = deps.getFreezeElement?.();
+    if (!isCurrent(turn)) return;
     if (hit instanceof Element && !freezeEl?.contains(hit) && isOwnUI(hit)) return;
-    const target = elementAtPoint(e.clientX, e.clientY);
+    if (!isCurrent(turn)) return;
+    const target = elementAtPoint(e.clientX, e.clientY, turn);
+    if (!isCurrent(turn)) return;
     if (target && isOwnUI(target)) return;
+    if (!isCurrent(turn)) return;
 
     e.preventDefault();
     e.stopPropagation();
-
-    if (hoveredElement) {
-      deps.onSelect(hoveredElement);
-    }
+    if (hoveredElement) deps.onSelect(hoveredElement);
   }
 
   return {
     activate(): void {
-      if (listening) return;
+      if (disposed || listening) return;
+      generation++;
       listening = true;
       deps.crosshair.activate();
       document.addEventListener('mousemove', handleMouseMove, true);
       document.addEventListener('click', handleClick, true);
     },
-
     deactivate(): void {
       if (!listening) return;
       listening = false;
+      generation++;
       hoveredElement = null;
       deps.crosshair.deactivate();
       document.removeEventListener('mousemove', handleMouseMove, true);
@@ -117,12 +131,12 @@ export function createElementPicker(deps: ElementPickerDeps): ElementPicker {
       deps.overlay.hide();
       deps.onHover(null);
     },
-
     getHoveredElement(): Element | null {
       return hoveredElement;
     },
-
     dispose(): void {
+      if (disposed) return;
+      disposed = true;
       this.deactivate();
     },
   };
