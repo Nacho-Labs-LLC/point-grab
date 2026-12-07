@@ -232,9 +232,7 @@ function createPointGrabInstance(options?: Partial<PointGrabOptions>): PointGrab
       },
     };
   }
-  function queueCaptureCopy(snapshot: Annotation[], emitHooks = false, barrier: Promise<unknown>[] = [...explicitWrites]): Promise<boolean> {
-    return reserveCaptureWrite(emitHooks, barrier).run(snapshot);
-  }
+
   const captureMarkers = createCaptureMarkers(index => {
     if (finishingCapture || commentPopover.isVisible() || disposed || screenGrabBusy || !store.state.active || !store.state.options.enabled || !store.state.toolbar.visible) return;
     const annotation = annotations[index];
@@ -892,7 +890,9 @@ function createPointGrabInstance(options?: Partial<PointGrabOptions>): PointGrab
       if (disposed) return;
       if (plugin.options) {
         store.state.options = { ...store.state.options, ...plugin.options };
-        if (disposed) return; // Enabled subscribers can dispose during onDeactivate.
+        // Proxy options setter synchronously notifies the enabled subscriber:
+        // disabling deactivates, and a user onDeactivate hook can dispose here.
+        if (disposed) return;
       }
       if (plugin.theme) {
         themeManager.applyOverrides(plugin.theme);

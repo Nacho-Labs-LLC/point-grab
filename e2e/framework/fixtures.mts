@@ -79,7 +79,7 @@ export async function chooseAction(page: Page, label: string) {
   await page.getByRole('menuitem', { name: label, exact: true }).click();
 }
 
-/** Hold Ctrl+B, hover, click: the primary grab gesture. */
+/** Hold Ctrl+B, hover, click: opens the comment-first editor, never an Element copy. */
 export async function holdGrab(page: Page, target: Locator) {
   await target.scrollIntoViewIfNeeded();
   await page.keyboard.down('Control'); await page.keyboard.down('b');
@@ -174,9 +174,30 @@ export const transformOf = (target: Locator) => target.evaluate((el) => getCompu
 /** The first non-empty line of an element's rendered text. */
 export const firstLine = async (target: Locator) => (await target.innerText()).split('\n').map((l) => l.trim()).find(Boolean) ?? '';
 
-/** Hold-to-grab `target` and return what landed on the clipboard. */
-export async function grab(page: Page, target: Locator) {
+/** Copy a target through the explicit Element action, including replacement of a remembered target.
+ * Selection itself is comment-first: Skip its draft, then request Element copy.
+ */
+export async function copyElement(page: Page, target: Locator, keyboardTools = false) {
   await holdGrab(page, target);
+  const editor = page.getByRole('dialog', { name: 'Add comment', exact: true });
+  await expect(editor).toBeVisible();
+  const skip = editor.getByRole('button', { name: 'Skip', exact: true });
+  // Transient host UI can legitimately close on any outside mousedown. Use
+  // real keyboard tool controls to keep that target alive until Element copy.
+  if (keyboardTools) await skip.press('Enter'); else await skip.click();
+  // End this empty capture without clipboard I/O; retain the remembered target.
+  if (keyboardTools) await toolbarButton(page, 'copyPrompt').press('Enter');
+  else await toolbarButton(page, 'copyPrompt').click();
+  await expect(toolbarButton(page, 'copyPrompt')).not.toBeVisible();
+  if (keyboardTools) {
+    await toolbarButton(page, 'actions').press('Enter');
+    await page.getByRole('menuitem', { name: 'Copy Element', exact: true }).press('Enter');
+  } else await chooseAction(page, 'Copy Element');
   await expect(toast(page)).toContainText('Copied to clipboard');
+}
+
+/** Return the actual explicit Element copy, not an unaccepted comment draft. */
+export async function grab(page: Page, target: Locator, keyboardTools = false) {
+  await copyElement(page, target, keyboardTools);
   return clipboard(page);
 }

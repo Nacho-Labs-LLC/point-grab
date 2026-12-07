@@ -83,11 +83,12 @@ test('full Freeze: hover detail stays after pointer leaves; frozen selection acc
   await editor.getByRole('textbox').fill(comment);
   await checkpoint(page, 'comment-on-actually-frozen-hover-detail');
   await expect(freezeLayer(page)).toBeVisible();
-  await editor.getByRole('button', { name: 'Add to Review' }).click();
+  await editor.getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect.poll(() => clipboard(page)).toContain(comment);
   await expect(toolbarButton(page, 'copyPrompt')).toBeVisible();
   await checkpoint(page, 'frozen-hover-comment-queued');
   await toolbarButton(page, 'copyPrompt').click();
-  await expect(toast(page)).toContainText('Confirmed & copied');
+  await expect(toast(page)).toContainText('Capture ended; prompt copied');
   await expect.poll(() => clipboard(page)).toContain(comment);
   if (process.env.POINT_GRAB_EVIDENCE_DIR) await test.info().attach('copied-frozen-hover-comment', { body: await clipboard(page), contentType: 'text/plain' });
   await expect(freezeLayer(page)).not.toBeVisible();

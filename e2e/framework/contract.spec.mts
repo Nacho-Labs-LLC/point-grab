@@ -6,7 +6,7 @@
  */
 import {
   test, expect, framework, profile, openApp, toolbar, toolbarButton, overlay, freezeLayer, toast,
-  selectDialog, reviewDialog, preview, chooseAction, holdGrab, pick, clipboard, setClipboard,
+  selectDialog, reviewDialog, preview, chooseAction, holdGrab, copyElement, pick, clipboard, setClipboard,
   nextInspect, openScreenshot, regionOf, dragRegion, comparePreviewTo, transformOf, firstLine, settleScroll,
 } from './fixtures.mts';
 import { checkpoint } from '../checkpoint';
@@ -34,11 +34,11 @@ test.describe(`${framework} demo`, () => {
     await expect(status).toContainText('npx @point-grab/mcp-server');
   });
 
-  test('hold-to-grab copies HTML + adapter context, persists it to MCP, and history re-copies or clears it', async ({ page, mcp }) => {
+  test('explicit Element copies HTML + adapter context, persists it to MCP, and history re-copies or clears it', async ({ page, mcp }) => {
     const target = await profile.interact(page);
     const text = (await target.innerText()).trim();
     const response = nextInspect(page, mcp);
-    await holdGrab(page, target);
+    await copyElement(page, target);
     const ack = await (await response).json();
     expect(ack.success).toBe(true);
     await expect(toast(page)).toContainText('Copied to clipboard');
@@ -73,16 +73,29 @@ test.describe(`${framework} demo`, () => {
     await expect(history).toContainText('No elements inspected yet');
   });
 
-  test('toolbar selection mode picks without the keyboard, stays on for more picks, and Escape leaves it', async ({ page }) => {
+  test('toolbar selection is comment-first: Accept copies notes, Skip preserves them, End leaves capture', async ({ page, mcp }) => {
     const selection = toolbarButton(page, 'selection');
+    const editor = page.getByRole('dialog', { name: 'Add comment', exact: true });
+    const before = (await mcp.history()).entries.length;
+    await setClipboard(page, 'unaccepted draft must not copy');
     await selection.click();
     await expect(selection).toHaveClass(/point-grab-btn-active/);
     await pick(page, profile.target(page));
-    await expect(toast(page)).toContainText('Copied to clipboard');
+    await expect(editor).toBeVisible();
+    expect(await clipboard(page)).toBe('unaccepted draft must not copy');
+    await editor.getByRole('textbox').fill(`${framework}: toolbar note`);
+    await editor.getByRole('button', { name: 'Accept', exact: true }).click();
+    await expect.poll(() => clipboard(page)).toContain(`#1 ${framework}: toolbar note\n`);
     expect(await clipboard(page)).toContain(await firstLine(profile.target(page)));
+    const accepted = await clipboard(page);
+    expect((await mcp.history()).entries).toHaveLength(before);
     await pick(page, profile.second(page));
-    expect(await clipboard(page)).toContain(await firstLine(profile.second(page)));
-    await page.keyboard.press('Escape');
+    await editor.getByRole('textbox').fill('discard this note');
+    await editor.getByRole('button', { name: 'Skip', exact: true }).click();
+    expect(await clipboard(page)).toBe(accepted);
+    await selection.click();
+    await expect(toast(page)).toContainText('Capture ended; prompt copied');
+    expect(await clipboard(page)).toBe(accepted);
     await expect(selection).not.toHaveClass(/point-grab-btn-active/);
     await profile.target(page).hover();
     await expect(overlay(page)).not.toBeVisible();
@@ -104,25 +117,27 @@ test.describe(`${framework} demo`, () => {
     expect(await clipboard(page)).toMatch(/\n {2}[a-z-]+: .+;/);
   });
 
-  test('comment batch: two elements with notes → Confirm & Copy produces one prompt', async ({ page }) => {
+  test('comment batch: Accept updates two notes incrementally, End copies one prompt', async ({ page }) => {
     const dialog = page.getByRole('dialog', { name: 'Add comment' });
     await chooseAction(page, 'Add Comment');
     await pick(page, profile.target(page));
     await dialog.getByRole('textbox').fill(`${framework}: make this bolder`);
     await checkpoint(page, '03-element-comment-editor');
-    await dialog.getByRole('button', { name: 'Add to Review' }).click();
+    await dialog.getByRole('button', { name: 'Accept', exact: true }).click();
     await pick(page, profile.second(page));
     await dialog.getByRole('textbox').fill(`${framework}: align this left`);
-    await dialog.getByRole('button', { name: 'Add to Review' }).click();
-    await page.getByRole('button', { name: 'Confirm & Copy 2 reviewed elements' }).click();
+    await dialog.getByRole('button', { name: 'Accept', exact: true }).click();
+    await expect.poll(() => clipboard(page)).toContain(`#2 ${framework}: align this left\n`);
+    const incremental = await clipboard(page);
+    await toolbarButton(page, 'copyPrompt').click();
+    await expect(toolbarButton(page, 'copyPrompt')).not.toBeVisible();
+    expect(await clipboard(page)).toBe(incremental);
     await checkpoint(page, '04-two-comments-confirmed-and-copied');
     const prompt = await clipboard(page);
-    expect(prompt).toContain('## Element 1');
-    expect(prompt).toContain('## Element 2');
-    expect(prompt).toContain(`Comment: ${framework}: make this bolder`);
-    expect(prompt).toContain(`Comment: ${framework}: align this left`);
+    expect(prompt).toContain(`#1 ${framework}: make this bolder\n`);
+    expect(prompt).toContain(`#2 ${framework}: align this left\n`);
     if (process.env.POINT_GRAB_EVIDENCE_DIR) await test.info().attach('actual-copied-two-element-prompt', { body: prompt, contentType: 'text/plain' });
-    if (profile.grab.component) expect(prompt).toMatch(new RegExp(`in ${profile.grab.component.source.replace(/^\^|\$$/g, '')}\\b`));
+    if (profile.grab.component) expect(prompt).toMatch(new RegExp(`(?:via: | = | > )${profile.grab.component.source.replace(/^\^|\$$/g, '')}\\b`));
   });
 
   test('Freeze holds motion and a hover-only detail; Escape resumes; reduced motion stays still', async ({ page }) => {
@@ -180,18 +195,20 @@ test.describe(`${framework} demo`, () => {
     }
   });
 
-  test('a queued comment survives a cancelled screenshot and is still in Confirm & Copy', async ({ page, mcp }) => {
+  test('an accepted comment survives a cancelled screenshot and remains in End Capture', async ({ page, mcp }) => {
     await chooseAction(page, 'Add Comment');
     await pick(page, profile.target(page));
     const dialog = page.getByRole('dialog', { name: 'Add comment' });
     await dialog.getByRole('textbox').fill(`${framework}: queued before a screenshot`);
-    await dialog.getByRole('button', { name: 'Add to Review' }).click();
+    await dialog.getByRole('button', { name: 'Accept', exact: true }).click();
+    await expect.poll(() => clipboard(page)).toContain(`${framework}: queued before a screenshot`);
     const before = (await mcp.history()).entries.length;
     await openScreenshot(page);
     await selectDialog(page).getByRole('button', { name: 'Cancel', exact: true }).click();
     expect((await mcp.history()).entries).toHaveLength(before);
-    await page.getByRole('button', { name: /^Confirm & Copy/ }).click();
-    expect(await clipboard(page)).toContain(`Comment: ${framework}: queued before a screenshot`);
+    await toolbarButton(page, 'copyPrompt').click();
+    await expect(toolbarButton(page, 'copyPrompt')).not.toBeVisible();
+    expect(await clipboard(page)).toContain(`#1 ${framework}: queued before a screenshot\n`);
   });
 
   test('Freeze → Add screenshot keeps the frozen hover detail and captures it', async ({ page }) => {

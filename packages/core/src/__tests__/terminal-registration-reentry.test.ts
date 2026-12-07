@@ -19,6 +19,9 @@ it('registration stops after enabled option subscriber disposes from onDeactivat
   const setup = vi.fn();
   api.registerPlugin({ name: 'disabled', options: { enabled: false }, theme: { toolbarAccentColor: '#123456' }, setup });
   expect(setup).not.toHaveBeenCalled();
+  // A later registry guard also blocks setup; it does NOT undo a theme write
+  // between the synchronous options callback and that guard.
+  expect(document.getElementById('__point-grab-theme-overrides__')).toBeNull();
   expect(document.documentElement.style.getPropertyValue('--point-grab-toast-bottom')).toBe('');
   expect(document.querySelector('[data-point-grab-btn]')).toBeNull();
 });

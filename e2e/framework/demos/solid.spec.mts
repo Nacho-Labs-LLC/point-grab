@@ -43,5 +43,5 @@ test('a grab of a bag line resolves BagPanel in App.tsx with the live quantity',
   await page.getByRole('button', { name: 'Increase Pebble vase quantity' }).click();
   const snippet = await grab(page, page.getByTestId('bag-total'));
   expect(snippet).toContain('$84');
-  expect(snippet).toMatch(/^in BagPanel at src\/App\.tsx:\d+:\d+$/m);
+  expect(snippet).toMatch(/^via: BagPanel@src\/App\.tsx:\d+:\d+(?: > [^\n]+)?$/m);
 });

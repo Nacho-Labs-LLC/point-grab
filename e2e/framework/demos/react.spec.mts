@@ -40,7 +40,7 @@ test('grabs resolve the Post component for a newly composed post and for transie
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   const fresh = await grab(page, page.locator('.post-text').first());
   expect(fresh).toContain('Fresh from the composer');
-  expect(fresh).toMatch(/^in Post at src\/App\.jsx:\d+:\d+$/m);
+  expect(fresh).toMatch(/^via: Post@src\/App\.jsx:\d+:\d+(?: > [^\n]+)?$/m);
 
   await page.getByRole('button', { name: 'Reply to post' }).nth(1).click();
   const reply = page.locator('.reply-popover');
@@ -48,6 +48,8 @@ test('grabs resolve the Post component for a newly composed post and for transie
   await checkpoint(page, 'feed-real-reply-popover');
   // Hold-to-grab is ignored while a text field has focus, so typing shortcuts keep working.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  const snippet = await grab(page, reply.locator('.reply-input'));
-  expect(snippet).toMatch(/^in Post at src\/App\.jsx:\d+:\d+$/m);
+  const snippet = await grab(page, reply.locator('.reply-input'), true);
+  await expect(reply).toBeVisible();
+  expect(snippet).toContain('reply-input');
+  expect(snippet).toMatch(/^via: Post@src\/App\.jsx:\d+:\d+(?: > [^\n]+)?$/m);
 });

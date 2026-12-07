@@ -36,7 +36,9 @@ test('phone controls: 360px Actions, light/dark, real comment, confirmation and 
   const comment = `${framework}: actual phone review`;
   await editor.getByRole('textbox').fill(comment);
   await checkpoint(page, 'phone-comment-editor-all-controls-visible');
-  await editor.getByRole('button', { name: 'Add to Review' }).click();
+  await editor.getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect.poll(() => clipboard(page)).toContain(`#1 ${comment}\n`);
+  const incremental = await clipboard(page);
   await toolbarButton(page, 'copyPrompt').scrollIntoViewIfNeeded();
   await withinViewport(page, toolbarButton(page, 'copyPrompt'));
   // Hit testing ignores pointer-events:none labels, so reachable alone is not
@@ -48,7 +50,9 @@ test('phone controls: 360px Actions, light/dark, real comment, confirmation and 
   }
   await checkpoint(page, 'phone-queued-confirmation-reachable');
   await toolbarButton(page, 'copyPrompt').click();
+  await expect(toolbarButton(page, 'copyPrompt')).not.toBeVisible();
   await expect.poll(() => clipboard(page)).toContain(comment);
+  expect(await clipboard(page)).toBe(incremental);
   await test.info().attach('phone-actual-confirmed-comment-output', { body: await clipboard(page), contentType: 'text/plain' });
   // Light -> system -> dark; include a real open history surface in each theme.
   await toolbarButton(page, 'theme').click(); await toolbarButton(page, 'theme').click();
