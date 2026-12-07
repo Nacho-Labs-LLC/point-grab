@@ -51,7 +51,7 @@
     }
   },
   "devDependencies": {
-    "@angular/core": "^22.3.0",
+    "@angular/core": "^22.3.2",
     "@point-grab/core": "workspace:*",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",

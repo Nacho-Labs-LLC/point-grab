@@ -9,7 +9,7 @@
   "dependencies": {
     "@point-grab/core": "workspace:*",
     "@point-grab/svelte": "workspace:*",
-    "svelte": "^5.58.0"
+    "svelte": "^5.60.2"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
