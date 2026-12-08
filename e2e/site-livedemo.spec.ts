@@ -1,92 +1,172 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
-import { SEL, activateInspector } from "./helpers";
+import { test, expect } from './review-test';
+import { SEL } from "./helpers";
 import { checkpoint } from './checkpoint';
 
 const COMMENT_POPOVER = "#__point-grab-comment-popover__";
 
-async function selectForComment(page: Page, target: Locator, comment: string) {
-  await target.scrollIntoViewIfNeeded();
-  await target.hover();
-  await expect(page.locator(SEL.overlay)).toBeVisible({ timeout: 5_000 });
-  await target.click();
-  await expect(page.locator(COMMENT_POPOVER)).toBeVisible();
-  await page.locator(`${COMMENT_POPOVER} textarea`).fill(comment);
-  await checkpoint(page, 'site-element-comment-editor');
-  await page.getByRole("button", { name: "Add to Review" }).click();
-}
+// Local verification must not emit public analytics.
+test.beforeEach(async ({ context }) => {
+  await context.route('https://analytics.therchrdsns.com/**', route => route.fulfill({ status: 204, body: '' }));
+});
+
+test("StackBlitz launcher exposes the generated project without claiming a connected backend", async ({ page }) => {
+  await page.goto("/demos/react/");
+  await expect(page.getByRole("heading", { name: "React demo", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open in StackBlitz", exact: true })).toBeEnabled();
+  await expect(page.locator("main")).toContainText("0.2.0");
+  await expect(page.locator("main")).toContainText("not connected automatically");
+});
+
+test("StackBlitz delivery exports all seven standalone payloads", async ({ request, page }) => {
+  await page.goto('/demos/react/');
+  await expect(page.getByRole('heading', { name: 'React demo', exact: true })).toBeVisible();
+  for (const framework of ["angular", "react", "vue", "svelte", "web-components", "solid", "vanilla"]) {
+    const response = await request.get(`/demos/${framework}.json`);
+    expect(response.ok()).toBeTruthy();
+    const project = await response.json();
+    expect(project.template).toBe("node");
+    const manifest = JSON.parse(project.files["package.json"]);
+    expect(manifest.dependencies["@point-grab/core"]).toBe("0.2.0");
+    expect(project.files["package.json"]).not.toContain("workspace:");
+    expect(JSON.parse(project.files[".stackblitzrc"]).startCommand).toBe("npm run dev -- --host 0.0.0.0");
+  }
+});
+
+test("StackBlitz launcher submits the actual SDK project, not a guessed saved-project URL", async ({ page }) => {
+  let submitted: URLSearchParams | undefined;
+  await page.route("https://stackblitz.com/run*", async route => {
+    submitted = new URLSearchParams(route.request().postData()!);
+    await route.fulfill({ contentType: "text/html", body: "<h1>SDK submission intercepted for local verification</h1>" });
+  });
+  await page.goto("/demos/react/");
+  await page.getByRole("button", { name: "Open in StackBlitz", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "SDK submission intercepted for local verification" })).toBeVisible();
+  expect(submitted?.get("project[template]")).toBe("node");
+  const manifest = JSON.parse(submitted!.get("project[files][package.json]")!);
+  expect(manifest.dependencies["@point-grab/react"]).toBe("0.2.0");
+});
+
+test("StackBlitz launch failure remains retryable", async ({ page }) => {
+  await page.route("**/demos/react.json", route => route.fulfill({ status: 503, body: "unavailable" }));
+  await page.goto("/demos/react/");
+  await page.getByRole("button", { name: "Open in StackBlitz", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Could not open StackBlitz");
+  await expect(page.getByRole("button", { name: "Open in StackBlitz", exact: true })).toBeEnabled();
+});
+
+test("StackBlitz launcher resets on a persisted pageshow event", async ({ page }) => {
+  await page.goto("/demos/react/");
+  await page.evaluate(() => {
+    document.querySelector<HTMLButtonElement>("#open-stackblitz")!.disabled = true;
+    document.querySelector("#launch-status")!.textContent = "Preparing the project…";
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+  await expect(page.getByRole("button", { name: "Open in StackBlitz", exact: true })).toBeEnabled();
+  await expect(page.getByRole("status")).toBeEmpty();
+});
 
 test.describe("site LiveDemo", () => {
   test.beforeEach(async ({ page }) => {
+    await page.route('http://localhost:3456/**', route => route.abort('connectionrefused'));
     await page.goto("/");
-    await expect(page.locator("#tour-instruction")).toContainText(
-      "Build one AI-ready review",
-    );
+    await page.locator('iframe[title="Point Grab live demo"]').scrollIntoViewIfNeeded();
+    await expect(page.frameLocator('iframe[title="Point Grab live demo"]').locator(SEL.toolbar)).toBeVisible();
   });
 
-  test("framework catalog links all seven demos to their canonical example sources", async ({ page }) => {
+  test("framework catalog links all seven saved StackBlitz demos and canonical sources", async ({ page }) => {
     const frameworks = ["angular", "react", "vue", "svelte", "web-components", "solid", "vanilla"];
     const sources = page.getByRole("link", { name: "Demo source", exact: true });
     await expect(sources).toHaveCount(frameworks.length);
     expect(await sources.evaluateAll(links => links.map(link => link.getAttribute("href")).sort()))
       .toEqual(frameworks.map(framework => `https://github.com/Nacho-Labs-LLC/point-grab/tree/main/examples/${framework}`).sort());
-    await expect(page.locator('a[href*="/stackblitz/"]')).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Solid", exact: true })).toBeVisible();
-    await checkpoint(page, 'site-canonical-demo-sources-all-seven');
-  });
-
-  test("walks through a multi-element comment review and copies one batch", async ({
-    page,
-  }) => {
-    await page
-      .context()
-      .grantPermissions(["clipboard-read", "clipboard-write"]);
-    await activateInspector(page);
-
-    await page.locator('[data-point-grab-btn="actions"]').click();
-    await page.getByRole("menuitem", { name: "Add Comment" }).click();
-
-    await selectForComment(
-      page,
-      page.locator("#progress-pct"),
-      "Make this metric easier to scan.",
-    );
-    await expect(page.locator(SEL.toastVisible)).toContainText(
-      "Review item 1 added",
-    );
-    await expect(
-      page.getByRole("button", { name: "Confirm & Copy 1 reviewed element" }),
-    ).toBeVisible();
-
-    await selectForComment(
-      page,
-      page.locator("#progress-bar"),
-      "Make the progress state more prominent.",
-    );
-    await expect(page.locator(SEL.toastVisible)).toContainText(
-      "Review item 2 added",
-    );
-
-    await page
-      .getByRole("button", { name: "Confirm & Copy 2 reviewed elements" })
-      .click();
-    await expect(page.locator(SEL.toastVisible)).toContainText(
-      "Confirmed & copied 2 reviewed elements",
-    );
-    await expect(page.locator("#tour-complete")).toBeVisible();
-    await expect(page.locator("#tour-complete")).toContainText(
-      "one AI-ready prompt",
-    );
-    await checkpoint(page, 'site-completed-review');
-    await expect(page.locator(".tour-dot")).toHaveClass(/done/);
-    await expect(page.locator("#tour-chat")).toHaveCount(0);
-    await expect(page.locator("#tour-continue-btn")).toHaveCount(0);
-
-    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
-    expect(clipboard).toContain("Make this metric easier to scan.");
-    expect(clipboard).toContain("Make the progress state more prominent.");
-    expect(clipboard).toContain("## Element 2");
-    if (process.env.POINT_GRAB_EVIDENCE_DIR) {
-      await test.info().attach('actual-copied-prompt', { body: clipboard, contentType: 'text/plain' });
+    const saved = {
+      Angular: 'stackblitz-starters-n3xbrkzx', React: 'vitejs-vite-9ky7kb7q',
+      Vue: 'vitejs-vite-skxynnxa', Svelte: 'vitejs-vite-f3qoc8pd',
+      'Web Components': 'e1dewxx1', Solid: 'mlmxgvvc', 'Vanilla JS': '6368ng8c',
+    };
+    await expect(page.locator('#frameworks a[href^="https://stackblitz.com/edit/"]')).toHaveCount(7);
+    for (const [name, id] of Object.entries(saved)) {
+      const link = page.getByRole('link', { name: `${name} demo on StackBlitz`, exact: true });
+      await expect(link).toHaveAttribute('href', `https://stackblitz.com/edit/${id}`);
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     }
+    await checkpoint(page, 'site-saved-stackblitz-demos-all-seven');
   });
+
+  test("embedded canonical player responds to real controls", async ({ page }) => {
+    const demo = page.frameLocator('iframe[title="Point Grab live demo"]');
+    await demo.getByRole('button', { name: 'Like', exact: true }).click();
+    await expect(demo.getByRole('button', { name: 'Like', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await demo.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(demo.locator('#track-title')).toHaveText('Midnight Circuit');
+    await demo.getByRole('searchbox', { name: 'Filter queue' }).fill('Glass');
+    await expect(demo.locator('.queue-item')).toHaveCount(1);
+    await demo.getByRole('button', { name: 'Play Glass City', exact: true }).click();
+    await expect(demo.locator('#track-title')).toHaveText('Glass City');
+    await expect(demo.getByTestId('mcp-status')).toContainText('no AI backend connected');
+    await expect(demo.getByTestId('playground-guide')).toContainText('Sending is disabled in this browser-only demo.');
+    await expect(demo.getByTestId('playground-guide')).not.toContainText('Send it to your AI');
+    await expect(page.locator('#demo-app')).toHaveCount(0);
+    await checkpoint(page, 'site-real-player-interactions');
+  });
+
+  test("copies a real selected element from inside the embedded demo", async ({ page }) => {
+    const backendRequests: string[] = [];
+    page.on('request', request => {
+      if (new URL(request.url()).port === '3456') backendRequests.push(request.url());
+    });
+    await page.reload();
+    await page.locator('iframe[title="Point Grab live demo"]').scrollIntoViewIfNeeded();
+    const demo = page.frameLocator('iframe[title="Point Grab live demo"]');
+    await demo.locator('[data-point-grab-btn="actions"]').click();
+    await demo.getByRole('menuitem', { name: 'Copy Element', exact: true }).click();
+    await demo.locator('#track-title').hover();
+    await expect(demo.locator(SEL.overlay)).toBeVisible();
+    await demo.locator('#track-title').click();
+    await expect(demo.locator(SEL.toastVisible)).toContainText('Copied to clipboard');
+    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clipboard).toContain('Neon Dreams');
+    expect(clipboard).toContain('<div');
+    expect(clipboard).toContain('#track-title');
+    expect(backendRequests).toEqual([]);
+  });
+
+  test("walks through a multi-element comment review and copies one batch", async ({ page }) => {
+    const demo = page.frameLocator('iframe[title="Point Grab live demo"]');
+    await demo.locator('[data-point-grab-btn="selection"]').click();
+    for (const [id, comment] of [['track-title', 'Make this title easier to scan.'], ['track-artist', 'Make the artist more prominent.']]) {
+      const target = demo.locator(`#${id}`);
+      await target.hover();
+      await expect(demo.locator(SEL.overlay)).toBeVisible();
+      await target.click();
+      await expect(demo.locator(COMMENT_POPOVER)).toBeVisible();
+      await demo.locator(`${COMMENT_POPOVER} textarea`).fill(comment);
+      await demo.getByRole("button", { name: "Accept", exact: true }).click();
+    }
+    await demo.getByRole("button", { name: "End Capture & Copy 2 reviewed elements" }).click();
+    await expect(demo.locator(SEL.toastVisible)).toContainText("Capture ended; prompt copied");
+    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+    for (const text of ['#1 Make this title easier to scan.', '#2 Make the artist more prominent.', 'Neon Dreams', 'Synthwave Collective']) {
+      expect(clipboard).toContain(text);
+    }
+    await checkpoint(page, 'site-completed-review');
+  });
+
+  for (const width of [360, 768, 1440]) {
+    test(`live demo and framework links fit at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      const frame = page.locator('iframe[title="Point Grab live demo"]');
+      const demo = page.frameLocator('iframe[title="Point Grab live demo"]');
+      await expect(demo.getByRole('button', { name: 'Like', exact: true })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      const bounds = await frame.boundingBox();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      expect(await demo.locator('html').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await demo.getByRole('button', { name: 'Like', exact: true }).click();
+      await expect(demo.getByRole('button', { name: 'Like', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await checkpoint(page, `site-demo-${width}px`);
+    });
+  }
 });

@@ -1,9 +1,22 @@
 import { defineConfig } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
+import { prepareSiteDemo } from "../scripts/prepare-site-demo.mjs";
 
 export default defineConfig({
   site: "https://point-grab.com",
   prefetch: true,
+  integrations: [{
+    name: "point-grab-canonical-live-demo",
+    hooks: {
+      "astro:config:setup": async ({ command }) => {
+        // Turbo's declared Vanilla -> core build edge already supplied this core.
+        // Rebuilding/cleaning it here races other examples reading the same dist.
+        if (command === "dev" || command === "build") {
+          await prepareSiteDemo({ rebuildCore: !process.env.TURBO_HASH });
+        }
+      },
+    },
+  }],
   vite: {
     plugins: [tailwindcss()],
     optimizeDeps: {

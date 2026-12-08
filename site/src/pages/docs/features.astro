@@ -75,20 +75,19 @@ const from = "from";
     <div class="mx-auto max-w-3xl">
       <h2 class="text-2xl font-bold">Smart context</h2>
       <p class="mt-3 text-text-muted">
-        Clicking an element builds a rich context: cleaned HTML, CSS selector, component name, file path, line number, and the full component ancestor chain. Copied to clipboard as a formatted snippet.
+        Copied context is compact plain text for an LLM: your instruction first, followed by the target, best available source hint, nearest component lineage, and a short HTML excerpt. Repeated file paths and ancestry can be shared across a batch.
       </p>
 
-      <CodeBlock class="mt-6" lang="text" code={`<div class="user-card">
-  <h3>Jane Doe</h3>
-  <p class="email">jane@example.com</p>
-</div>
-
-in UserCard at src/components/UserCard.tsx:18
-in Dashboard at src/pages/Dashboard.tsx:42
-in App at src/App.tsx:7`} />
+      <CodeBlock class="mt-6" lang="text" code={`#1 Make the name easier to scan.
+target: h3.user-name
+source: src/components/UserCard.tsx:18
+via: UserCard > Dashboard > App
+<h3 class="user-name">Jane Doe</h3>`} />
 
       <ul class="mt-4 space-y-1 text-sm text-text-muted list-disc list-inside">
-        <li>HTML truncated to <code class="text-amber font-mono">maxContextLines</code> (default 20)</li>
+        <li>Generated-context budget: <code class="text-amber font-mono">maxContextChars</code> (default 12,000 characters); full instructions are preserved outside it</li>
+        <li>HTML preview: <code class="text-amber font-mono">maxHtmlPreviewChars</code> (default 800), also limited by <code class="text-amber font-mono">maxContextLines</code> (default 20)</li>
+        <li>Nearest component frames: <code class="text-amber font-mono">maxComponentFrames</code> (default 3); omissions are marked explicitly</li>
         <li>Framework-specific attributes automatically stripped</li>
         <li>CSS selector generated as <code class="text-amber font-mono">tag#id.class1.class2</code></li>
         <li>Component resolution runs on every hover for instant feedback</li>
@@ -101,7 +100,7 @@ in App at src/App.tsx:7`} />
     <div class="mx-auto max-w-3xl">
       <h2 class="text-2xl font-bold">Component stack</h2>
       <p class="mt-3 text-text-muted">
-        Every capture includes the full ancestor component chain. The stack walks up the DOM (or framework tree) from the selected element, collecting every component boundary with name and source location.
+        The raw context retains the resolved ancestor chain. Copied text defaults to the nearest three frames, with an explicit count when more are omitted. Available locations are retained; missing framework metadata is not fabricated.
       </p>
 
       <div class="mt-6 rounded-xl border border-border bg-bg-muted p-6">
@@ -135,7 +134,7 @@ in App at src/App.tsx:7`} />
     <div class="mx-auto max-w-3xl">
       <h2 class="text-2xl font-bold">Source file resolution</h2>
       <p class="mt-3 text-text-muted">
-        Each framework adapter resolves source locations using framework-specific debug data. File paths and line numbers are included for both the selected component and every ancestor.
+        Each framework adapter resolves source locations using framework-specific metadata. The selected target and ancestor frames can have different locations; some point to component declarations or creation sites rather than the exact selected template element. Copied text includes only available hints.
       </p>
 
       <div class="mt-6 overflow-x-auto rounded-xl border border-border">
@@ -204,9 +203,9 @@ in App at src/App.tsx:7`} />
       </div>
 
       <p class="mt-4 text-sm text-text-faint">
-        In hold mode, releasing the activation key normally deactivates the inspector. Freeze overrides this behavior until you press
+        Accepted comment capture stays active after key release. Freeze is opt-in: it pauses tool-owned motion, not application timers/state. Press
         <kbd class="inline-flex items-center rounded border border-border bg-bg-muted px-1 py-0.5 font-mono text-xs text-text">F</kbd>
-        again or click an element.
+        again to unfreeze. Editor Escape discards that draft but retains Freeze; outside-editor Escape suspends capture and releases Freeze. End Capture &amp; Copy completes the retained notes.
       </p>
     </div>
   </Section>
@@ -230,7 +229,7 @@ in App at src/App.tsx:7`} />
           <tbody>
             <tr class="border-b border-border/50">
               <td class="px-4 py-3 font-mono text-amber">hold</td>
-              <td class="px-4 py-3 text-text-muted">Activates on keydown, deactivates on keyup. Optional <code class="text-amber font-mono">keyHoldDuration</code> for delayed activation.</td>
+              <td class="px-4 py-3 text-text-muted">Activates on keydown. Default comment capture stays active after keyup; use End to complete or Escape to suspend. Optional <code class="text-amber font-mono">keyHoldDuration</code> for delayed activation.</td>
             </tr>
             <tr>
               <td class="px-4 py-3 font-mono text-amber">toggle</td>
@@ -313,7 +312,7 @@ in App at src/App.tsx:7`} />
     <div class="mx-auto max-w-3xl">
       <h2 class="text-2xl font-bold">History</h2>
       <p class="mt-3 text-text-muted">
-        The last 50 captures are stored in memory. Click the history button in the toolbar to browse past grabs. Click any entry to re-copy it to clipboard.
+        Browser history keeps up to 50 newest-first successful Copy Element texts and acknowledged screenshot text summaries, not PNG/base64 or comment batches. Click an entry to re-copy its saved text. HTML and Styles add no row. Clear History resets the last target and local rows, not accepted annotations or server records.
       </p>
 
       <div class="mt-6 rounded-xl border border-border bg-bg-raised p-6">
@@ -391,14 +390,14 @@ in App at src/App.tsx:7`} />
     <div class="mx-auto max-w-3xl">
       <h2 class="text-2xl font-bold">Comment mode</h2>
       <p class="mt-3 text-text-muted">
-        Select <strong>Add Comment</strong> from the actions menu to start a real review flow. After you comment on one element, keep selecting more targets, then use <strong>Confirm &amp; Copy</strong> from the toolbar to batch the whole review into one AI-ready prompt. The same comment text is also forwarded through the MCP webhook payload via the <code class="text-amber font-mono">prompt</code> parameter on <code class="text-amber font-mono">onCopySuccess</code>.
+        Start capture from the toolbar or select an element with <kbd>Ctrl+B</kbd>: its comment box opens immediately. <strong>Accept</strong> a note or <strong>Skip</strong>, then keep selecting targets. Numbered markers let you edit or delete accepted notes. Accepted changes update the aggregate clipboard prompt; <strong>End Capture &amp; Copy</strong> finalizes the batch and exits. Explicit Copy Element, Copy HTML, and Copy Styles actions remain available. After successful clipboard completion, <code class="text-amber font-mono">onCopySuccess(text, context)</code> runs for each survivor. Configured text webhooks forward best-effort: clipboard success is not server acknowledgement or proof of persistence.
       </p>
 
-      <CodeBlock class="mt-6" lang="text" code={`<button class="submit-btn">Submit</button>
-
-in SubmitButton at src/components/SubmitButton.tsx:12
-
-Comment: Disable this button while the form is submitting`} />
+      <CodeBlock class="mt-6" lang="text" code={`#1 Disable this button while the form is submitting
+target: button.submit-btn
+source: src/components/SubmitButton.tsx:12
+via: SubmitButton
+<button class="submit-btn">Submit</button>`} />
     </div>
   </Section>
 

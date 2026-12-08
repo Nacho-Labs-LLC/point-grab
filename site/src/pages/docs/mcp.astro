@@ -51,8 +51,8 @@ import CodeBlock from "../../components/CodeBlock.astro";
             <div class="text-xs font-semibold uppercase tracking-wider text-text-faint mb-3">Browser</div>
             <div class="space-y-2 text-sm">
               <div class="rounded bg-bg-muted px-3 py-1.5 text-text-muted">1. Hold Ctrl+B, hover, click</div>
-              <div class="rounded bg-bg-muted px-3 py-1.5 text-text-muted">2. Copy snippet to clipboard</div>
-              <div class="rounded bg-point-grab-blue/10 border border-point-grab-blue/20 px-3 py-1.5 text-point-grab-blue">3. MCP webhook fires</div>
+              <div class="rounded bg-bg-muted px-3 py-1.5 text-text-muted">2. Add comment → Accept → End Capture &amp; Copy</div>
+              <div class="rounded bg-point-grab-blue/10 border border-point-grab-blue/20 px-3 py-1.5 text-point-grab-blue">3. Best-effort text webhook per survivor</div>
             </div>
           </div>
 
@@ -381,7 +381,7 @@ Content-Type: application/json`} />
       <h3 class="text-lg font-semibold mt-8">Request body</h3>
       <CodeBlock class="mt-3" lang="json" code={`{
   "html": "<div>...</div>",           // required
-  "componentName": "UserCard",        // required
+  "componentName": "UserCard",        // optional/null when unresolved
   "filePath": "src/UserCard.tsx",     // optional
   "line": 18,                         // optional
   "column": null,                     // optional
@@ -409,11 +409,11 @@ Content-Type: application/json`} />
             </tr>
             <tr class="border-b border-border/50 bg-bg-raised/50">
               <td class="px-4 py-2.5 font-mono text-amber">400 Bad Request</td>
-              <td class="px-4 py-2.5 text-text-muted">Missing required fields (<code class="font-mono text-text-faint">html</code>, <code class="font-mono text-text-faint">componentName</code>)</td>
+              <td class="px-4 py-2.5 text-text-muted">Missing nonempty html or invalid screenshot metadata/data</td>
             </tr>
             <tr class="border-b border-border/50">
               <td class="px-4 py-2.5 font-mono text-amber">413 Payload Too Large</td>
-              <td class="px-4 py-2.5 text-text-muted">Body exceeds 512 KB</td>
+              <td class="px-4 py-2.5 text-text-muted">Body exceeds 4 MiB</td>
             </tr>
             <tr>
               <td class="px-4 py-2.5 font-mono text-error">500 Internal Server Error</td>
@@ -424,8 +424,10 @@ Content-Type: application/json`} />
       </div>
 
       <p class="mt-6 text-sm text-text-faint">
-        The browser-side webhook plugin (auto-registered when <code class="text-amber font-mono">mcpWebhook: true</code>) handles this automatically, but it only sends <code class="text-text-faint font-mono">html</code>, <code class="text-text-faint font-mono">componentName</code>, <code class="text-text-faint font-mono">filePath</code>, <code class="text-text-faint font-mono">line</code>, <code class="text-text-faint font-mono">column</code>, <code class="text-text-faint font-mono">selector</code>, <code class="text-text-faint font-mono">cssClasses</code>, <code class="text-text-faint font-mono">snippet</code>, and <code class="text-text-faint font-mono">componentStack</code>. Because the MCP server requires both <code class="text-text-faint font-mono">html</code> and <code class="text-text-faint font-mono">componentName</code>, captures without a resolved component name are copied locally but are not persisted to MCP history. The webhook is fire-and-forget &mdash; it silently ignores errors if the MCP server isn't running. CORS headers (<code class="text-text-faint font-mono">Access-Control-Allow-Origin: *</code>) are included so the browser can POST from any origin.
+        The built-in text webhook sends HTML, available component/source/selector/classes/stack metadata and the full snippet. Unresolved metadata is accepted as null. Pick and incremental Accept/edit/delete do not forward text. Successful Finish forwards one item per survivor; explicit Element/HTML also forward, not Styles/history. Text forwarding is best-effort and ignores HTTP/network failure: clipboard success does not prove remote persistence.
       </p>
+      <p class="mt-3 text-sm text-text-faint">Screenshot Send is separate: it awaits a successful image-capable acknowledgement with an ID; failure retains the preview/comment. A 15-second timeout can follow persistence, so retry can duplicate an image. No image clipboard or exactly-once delivery is promised. PNG limits are 2 MiB decoded, 8192 pixels per side and 16,777,216 pixels; comments allow 10,000 UTF-16 units. The MCP get tool returns metadata plus a PNG image block.</p>
+      <p class="mt-3 text-sm text-text-faint">The server binds loopback by default. Local/LAN origins are accepted; POINT_GRAB_ALLOWED_ORIGINS adds exact origins. Disallowed capture POSTs return 403; allowed CORS responses reflect the Origin (or * without one). This is not authentication or DNS ownership verification. Server host/port settings do not change the browser plugin's fixed localhost:3456 URL.</p>
     </div>
   </Section>
 

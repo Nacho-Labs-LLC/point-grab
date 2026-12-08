@@ -46,7 +46,5 @@ test('new service: validation, region and a new healthy card', async ({ page }) 
 test('a grab three shadow roots deep reports the full custom-element ancestry', async ({ page }) => {
   const snippet = await grab(page, page.getByRole('button', { name: 'Deploy image-resizer' }));
   expect(snippet).toContain('Deploy');
-  expect(snippet).toMatch(/^in ForgeButton$/m);
-  expect(snippet).toMatch(/^in ForgeServiceCard$/m);
-  expect(snippet).toMatch(/^in ForgeApp$/m);
+  expect(snippet).toMatch(/^via: ForgeButton > ForgeServiceCard > ForgeApp$/m);
 });

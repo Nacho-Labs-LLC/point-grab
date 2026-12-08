@@ -51,6 +51,5 @@ test('a grab inside the task drawer resolves TaskDrawerComponent under App', asy
   await page.getByRole('button', { name: 'Open Promo banner copy' }).click();
   const snippet = await grab(page, page.getByTestId('checklist-progress'));
   expect(snippet).toContain('50%');
-  expect(snippet).toMatch(/^in TaskDrawerComponent$/m);
-  expect(snippet).toMatch(/^in App$/m);
+  expect(snippet).toMatch(/^via: TaskDrawerComponent > App$/m);
 });

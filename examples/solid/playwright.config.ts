@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 import { fileURLToPath } from "node:url";
-import { evidenceUse, evidenceReporters, runnerOutputDir } from "../../e2e/evidence";
+import { evidenceUse, evidenceSlowMo, evidenceReporters, runnerOutputDir } from "../../e2e/evidence";
 
 const selected = process.env.POINT_GRAB_SOLID_VERSION;
 if (selected && !['1', '2'].includes(selected)) throw new Error(`Unknown Solid version: ${selected}`);
@@ -19,9 +19,10 @@ export default defineConfig({
     headless: true,
     viewport: { width: 1440, height: 1000 },
     permissions: ["clipboard-read", "clipboard-write"],
-    launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
-      ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
-      : {},
+    launchOptions: {
+      slowMo: evidenceSlowMo(),
+      ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}),
+    },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     ...evidenceUse(),

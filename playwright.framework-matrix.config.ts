@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 import path from 'node:path';
-import { evidenceUse, evidenceReporters, runnerOutputDir } from './e2e/evidence';
+import { moduleRoot } from './scripts/review-settings.cjs';
+import { evidenceUse, evidenceSlowMo, evidenceReporters, runnerOutputDir } from './e2e/evidence';
 
 const framework = process.env.POINT_GRAB_FRAMEWORK ?? 'vanilla';
 const frameworks = ['vanilla', 'react', 'vue', 'angular', 'svelte', 'web-components', 'solid'];
@@ -11,7 +12,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.POINT_GRAB_EVIDENCE_DIR),
   // Shared feature contract + the demo's own app/adapter journeys, one framework at a time.
   testDir: './e2e/framework', testMatch: [
-    'contract.spec.mts', 'full-actions.spec.mts', 'full-freeze.spec.mts', 'recovery.spec.mts', 'responsive.spec.mts',
+    'integration-oracles.spec.mts', 'd01-ordering.spec.mts', 'd01-pick-intent.spec.mts', 'marker-lifecycle.spec.mts', 'empty-end-feedback.spec.mts', 'contract.spec.mts', 'full-actions.spec.mts', 'full-freeze.spec.mts', 'recovery.spec.mts', 'responsive.spec.mts',
     ...(framework === 'vanilla' ? ['base-controls.spec.mts'] : []),
     `demos/${framework}.spec.mts`, `demos/${framework}.extended.spec.mts`,
   ],
@@ -25,6 +26,7 @@ export default defineConfig({
     trace: 'retain-on-failure', screenshot: 'only-on-failure',
     ...evidenceUse(),
     launchOptions: {
+      slowMo: evidenceSlowMo(),
       ...(process.env.AGENT_BROWSER_EXECUTABLE_PATH ? { executablePath: process.env.AGENT_BROWSER_EXECUTABLE_PATH } : {}),
       args: ['--no-sandbox'],
     },
@@ -33,7 +35,7 @@ export default defineConfig({
     command: framework === 'angular'
       ? 'pnpm exec ng serve --host 127.0.0.1 --port 5188'
       : 'pnpm exec vite --host 127.0.0.1 --port 5188 --strictPort',
-    cwd: path.resolve('examples', solid2 ? 'solid2' : framework), url: 'http://127.0.0.1:5188',
+    cwd: path.resolve(moduleRoot, 'examples', consumer), url: 'http://127.0.0.1:5188',
     reuseExistingServer: false, timeout: 120_000,
     env: { NG_BUILD_MAX_WORKERS: '1' },
   },

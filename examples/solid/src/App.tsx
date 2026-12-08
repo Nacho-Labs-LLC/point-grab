@@ -242,11 +242,11 @@ function GrabGuide(props: { mountEffect: MountEffect }) {
         <McpStatus mountEffect={props.mountEffect} />
       </div>
       <ol>
-        <li><span>01</span><strong>Grab</strong><p>Hold <kbd>Ctrl+B</kbd>, hover a product card or a bag item and click. Your clipboard gets its HTML plus the Solid component and source file.</p></li>
-        <li><span>02</span><strong>Comment</strong><p>Toolbar <kbd>⋯</kbd> → Add Comment, click an element, write a note. Queue a few, then Confirm &amp; Copy.</p></li>
+        <li><span>01</span><strong>Grab</strong><p>Hold <kbd>Ctrl+B</kbd>, hover a product card or a bag item and click. For a grab without a comment, use Actions → Copy Element. It copies its HTML plus the Solid component and source file.</p></li>
+        <li><span>02</span><strong>Comment</strong><p>Select an element to open its comment editor automatically, then write a note. Accept copies the combined prompt and keeps capture active. Skip continues without adding a note; End Capture finishes.</p></li>
         <li><span>03</span><strong>Freeze</strong><p>Hover a product badge like <em>Bestseller</em>, hold <kbd>Ctrl+B</kbd> and press <kbd>F</kbd>. The detail and the spark hold still. <kbd>Esc</kbd> resumes.</p></li>
         <li><span>04</span><strong>Screenshot</strong><p><kbd>⋯</kbd> → Add screenshot, drag over the collection, add a note and Send it to your AI.</p></li>
-        <li><span>05</span><strong>History</strong><p>The clock button lists every grab. Click one to copy it again.</p></li>
+        <li><span>05</span><strong>History</strong><p>The clock keeps up to 50 saved Element texts and acknowledged screenshot summaries, not images or comment batches. Re-copy uses saved text. Text forwarding is best-effort; image Send waits for acknowledgement and retains failed work. A timeout may follow persistence; retry can duplicate it.</p></li>
       </ol>
     </section>
   );

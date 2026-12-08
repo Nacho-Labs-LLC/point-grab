@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, reviewFill, type Page } from './review-test';
 import { checkpoint } from './checkpoint';
 import { createServer, type Server } from 'node:http';
 import { readFile, mkdtemp, rm } from 'node:fs/promises';
@@ -49,7 +49,7 @@ test('live page reverse drag → real red pixels → preview/comment → acknowl
   expect(await pixels(page)).toEqual({width:200,height:80,center:[255,0,0,255]});
   expect((await history()).entries).toHaveLength(before);
   const data=await page.getByAltText('Selected screenshot region').getAttribute('src');
-  await page.getByLabel('Comment',{exact:true}).fill('Make this blue');
+  await reviewFill(page.getByLabel('Comment',{exact:true}), 'Make this blue');
   await page.screenshot({path:'test-results/page-capture/review.png'});
   await checkpoint(page, 'real-red-pixel-region-and-comment');
   await page.getByRole('button',{name:'Send image + comment'}).click(); await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -153,7 +153,7 @@ test('CSS filters are captured with a visible approximation note, not refused',a
 });
 test('failed send keeps preview/comment; retry persists only after acknowledgement',async({page})=>{
   const before=(await history()).entries.length;await open(page);await drag(page);await pixels(page);
-  await page.getByLabel('Comment',{exact:true}).fill('Keep for retry');
+  await reviewFill(page.getByLabel('Comment',{exact:true}), 'Keep for retry');
   await page.route('http://localhost:3456/inspect',r=>r.fulfill({status:503,headers:{'Access-Control-Allow-Origin':'*'},body:'{}'}));
   await page.getByRole('button',{name:'Send image + comment'}).click();await expect(page.getByRole('status')).toContainText('503');
   await expect(page.getByLabel('Comment',{exact:true})).toHaveValue('Keep for retry');expect((await history()).entries).toHaveLength(before);

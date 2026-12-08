@@ -32,8 +32,8 @@ export function createScreenGrab(callbacks: {
       #${ID} *{box-sizing:border-box}
       #${ID}.pg-sg-review{background:rgba(2,6,23,.72);padding:16px}
       #${ID}.pg-sg-select{background:transparent;cursor:crosshair;touch-action:none;user-select:none}
-      #${ID} .pg-sg-bar{position:absolute;top:16px;left:50%;transform:translateX(-50%);max-width:calc(100vw - 32px);display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;background:#0f172a;border:1px solid #334155;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:default;pointer-events:none;white-space:nowrap}
-      #${ID} .pg-sg-bar [role=status],#${ID} .pg-sg-bar [role=alert]{color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:normal}
+      #${ID} .pg-sg-bar{position:absolute;top:16px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;background:#0f172a;border:1px solid #334155;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:default;pointer-events:none;white-space:nowrap}
+      #${ID} .pg-sg-bar [role=status],#${ID} .pg-sg-bar [role=alert]{min-width:0;color:#94a3b8;white-space:normal}
       #${ID} .pg-sg-bar [role=alert]{color:#fca5a5}
       #${ID} .pg-sg-rect{position:absolute;border:2px solid #38bdf8;background:rgba(56,189,248,.08);box-shadow:0 0 0 100vmax rgba(2,6,23,.45);pointer-events:none;border-radius:2px}
       #${ID} .pg-sg-size{position:absolute;right:-2px;top:calc(100% + 6px);padding:2px 8px;border-radius:6px;background:#0f172a;color:#e2e8f0;font:12px ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
@@ -57,7 +57,7 @@ export function createScreenGrab(callbacks: {
       #${ID} button:disabled{opacity:.5;cursor:not-allowed}
       #${ID} button.pg-sg-primary{background:#2563eb;border-color:#2563eb;color:#fff}
       #${ID} button.pg-sg-primary:hover:not(:disabled){background:#1d4ed8}
-      #${ID} .pg-sg-bar button{border-radius:999px}
+      #${ID} .pg-sg-bar button{flex-shrink:0;border-radius:999px}
       #${ID} kbd{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;padding:1px 5px;border:1px solid #334155;border-radius:4px;color:#cbd5e1}
     `;
     document.head.appendChild(style);
@@ -166,15 +166,18 @@ export function createScreenGrab(callbacks: {
     const send = button(actions, 'Send image + comment', () => {
       if (sending) return;
       sending = true; send.disabled = true; retake.disabled = true; cancel.disabled = true; input.readOnly = true;
+      // Disabling the focused Send button otherwise leaves focus on the page body.
+      // Keep the pending modal keyboard scope alive on its read-only comment field.
+      input.focus({ preventScroll: true });
       status.style.color = '#94a3b8'; status.textContent = 'Sending…';
       const token = generation, submission = { ...grab, comment: input.value.trim() };
       void Promise.resolve().then(() => callbacks.onSubmit(submission)).then(() => { if (token === generation) close(); }).catch((error) => {
         if (token === generation) { status.style.color = ''; status.textContent = error instanceof Error ? error.message : 'Send failed. Please retry.'; }
       }).finally(() => {
         sending = false; send.disabled = false; retake.disabled = false; cancel.disabled = false; input.readOnly = false;
-        // Disabling the focused Send button moved focus to <body>, outside the dialog's
-        // Escape/Tab handling. Bring it back so a failed send stays keyboard-operable.
-        if (root?.isConnected && !root.contains(document.activeElement)) send.focus({ preventScroll: true });
+        // Keep the existing retry focus policy after failure; successful close or
+        // disposal advances generation and must not steal the returned focus.
+        if (token === generation && root?.isConnected) send.focus({ preventScroll: true });
       });
     }, true);
     send.title = 'Ctrl/Cmd + Enter';

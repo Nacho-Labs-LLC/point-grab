@@ -1,3 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Explicit opt-in: run a pre-cached pnpm CLI without corepack/download. Fail closed.
+if [ -n "${POINT_GRAB_PNPM_CLI:-}" ]; then
+  case "$POINT_GRAB_PNPM_CLI" in /*) ;; *) echo "POINT_GRAB_PNPM_CLI must be absolute" >&2; exit 127;; esac
+  [ -f "$POINT_GRAB_PNPM_CLI" ] || { echo "POINT_GRAB_PNPM_CLI not found: $POINT_GRAB_PNPM_CLI" >&2; exit 127; }
+  exec node "$POINT_GRAB_PNPM_CLI" "$@"
+fi
 exec corepack pnpm "$@"

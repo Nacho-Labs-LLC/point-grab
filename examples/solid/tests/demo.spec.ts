@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, reviewFill } from "../../../e2e/review-test";
 
 const browserErrors = new WeakMap<object, string[]>();
 test.beforeEach(async ({ page }) => {
@@ -90,9 +90,12 @@ test("real Solid component context and queued comment preserve component/source 
   await target.click();
   await page.keyboard.up("b");
   await page.keyboard.up("Control");
-  await expect(page.locator("#__point-grab-toast__")).toContainText(
-    "Copied to clipboard",
-  );
+  const editor = page.getByRole("dialog", { name: "Add comment", exact: true });
+  await expect(editor).toBeVisible();
+  await reviewFill(editor.getByRole("textbox"), "Initial Solid context check");
+  await editor.getByRole("button", { name: "Accept", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("Initial Solid context check");
+  await page.getByRole("button", { name: /End Capture & Copy/ }).click();
   const snippet = await page.evaluate(() => navigator.clipboard.readText());
   expect(snippet).toContain("ProductCard");
   expect(snippet).toContain("src/App.tsx:");
@@ -100,14 +103,14 @@ test("real Solid component context and queued comment preserve component/source 
   await page.getByRole("button", { name: "Actions", exact: true }).click();
   await page.getByText("Add Comment", { exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Add comment" })).toBeVisible();
+  await reviewFill(
+    page.getByRole("dialog", { name: "Add comment" }).getByRole("textbox"),
+    "Make the lamp title more prominent.",
+  );
   await page
-    .getByRole("dialog", { name: "Add comment" })
-    .getByRole("textbox")
-    .fill("Make the lamp title more prominent.");
-  await page
-    .getByRole("button", { name: "Add to Review", exact: true })
+    .getByRole("button", { name: "Accept", exact: true })
     .click();
-  await page.getByRole("button", { name: /Confirm & Copy/ }).click();
+  await page.getByRole("button", { name: /End Capture & Copy/ }).click();
   const comment = await page.evaluate(() => navigator.clipboard.readText());
   expect(comment).toContain("Make the lamp title more prominent.");
   expect(comment).toContain("ProductCard");
