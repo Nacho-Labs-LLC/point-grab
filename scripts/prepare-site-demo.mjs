@@ -28,15 +28,17 @@ function run(command, args, cwd) {
   });
 }
 
-export async function prepareSiteDemo() {
+export async function prepareSiteDemo({ rebuildCore = true } = {}) {
   const coreRoot = resolve(repositoryRoot, 'packages/core');
   const exampleRoot = resolve(repositoryRoot, 'examples/vanilla');
   const coreRequire = createRequire(resolve(coreRoot, 'package.json'));
   const exampleRequire = createRequire(resolve(exampleRoot, 'package.json'));
-  // Always rebuild: existing dist may be stale. No package-manager executable
-  // is required, but workspace dependencies must already be installed.
-  const tsupRoot = dirname(coreRequire.resolve('tsup/package.json'));
-  await run(process.execPath, [resolve(tsupRoot, 'dist/cli-default.js')], coreRoot);
+  // Standalone Astro rebuilds stale dist. Turbo callers have already built core
+  // through the declared workspace graph and must not clean it under consumers.
+  if (rebuildCore) {
+    const tsupRoot = dirname(coreRequire.resolve('tsup/package.json'));
+    await run(process.execPath, [resolve(tsupRoot, 'dist/cli-default.js')], coreRoot);
+  }
   const { build } = await import(pathToFileURL(exampleRequire.resolve('vite')).href);
   await build({
     root: exampleRoot,

@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [vanilla, react, vue, angular, svelte, web-components, solid]
+        framework: [vanilla, react, vue, angular, svelte, web-components, solid, solid2]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6.1.1
@@ -32,7 +32,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - name: Real framework demo, one server and worker
         run: pnpm exec node scripts/verify-framework-matrix.mjs "${{ matrix.framework }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure() || cancelled()
         with:
           name: framework-browser-failure-evidence-${{ matrix.framework }}
@@ -58,7 +58,7 @@ jobs:
         run: pnpm exec playwright test --config=playwright.freeze.config.ts
       - name: Solid interactive storefront and mobile regressions
         run: pnpm exec playwright test --config=examples/solid/playwright.config.ts
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure() || cancelled()
         with:
           name: shared-browser-failure-evidence

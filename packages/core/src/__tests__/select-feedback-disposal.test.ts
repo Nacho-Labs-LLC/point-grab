@@ -1,6 +1,30 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { disposeFeedbackStyles, showSelectFeedback } from '../overlay/select-feedback';
+import { init } from '../grab';
+
+it.each([false, true])('ordinary End preserves matching host classes and clears owned feedback (live=%s)', async live => {
+  const host = document.createElement('section');
+  host.innerHTML = '<div class="point-grab-select-flash">Host flash</div><div class="point-grab-select-pill">Host pill</div><button>Target</button>';
+  document.body.append(host);
+  const hostNodes = [...host.querySelectorAll('.point-grab-select-flash, .point-grab-select-pill')];
+  const api = init({ devOnly: false, mcpWebhook: false });
+  try {
+    api.showToolbar();
+    document.querySelector<HTMLButtonElement>('[data-point-grab-btn="selection"]')!.click();
+    if (live) showSelectFeedback(host.querySelector('button')!);
+    const owned = [...document.querySelectorAll('.point-grab-select-flash, .point-grab-select-pill')].filter(node => !host.contains(node));
+    expect(owned).toHaveLength(live ? 2 : 0);
+    document.querySelector<HTMLButtonElement>('[data-point-grab-btn="copyPrompt"]')!.click();
+    await Promise.resolve();
+    expect(api.isActive()).toBe(false);
+    expect(hostNodes.every(node => node.isConnected && host.contains(node))).toBe(true);
+    expect(owned.every(node => !node.isConnected)).toBe(true);
+    const markup = host.innerHTML;
+    vi.runAllTimers();
+    expect(host.innerHTML).toBe(markup);
+  } finally { api.dispose(); }
+});
 
 const ownedSelector = '.point-grab-select-flash, .point-grab-select-pill';
 const styleId = '__point-grab-feedback-styles__';

@@ -9,7 +9,11 @@ export default defineConfig({
     name: "point-grab-canonical-live-demo",
     hooks: {
       "astro:config:setup": async ({ command }) => {
-        if (command === "dev" || command === "build") await prepareSiteDemo();
+        // Turbo's declared Vanilla -> core build edge already supplied this core.
+        // Rebuilding/cleaning it here races other examples reading the same dist.
+        if (command === "dev" || command === "build") {
+          await prepareSiteDemo({ rebuildCore: !process.env.TURBO_HASH });
+        }
       },
     },
   }],

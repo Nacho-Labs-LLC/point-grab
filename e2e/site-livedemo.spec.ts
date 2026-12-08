@@ -4,6 +4,11 @@ import { checkpoint } from './checkpoint';
 
 const COMMENT_POPOVER = "#__point-grab-comment-popover__";
 
+// Local verification must not emit public analytics.
+test.beforeEach(async ({ context }) => {
+  await context.route('https://analytics.therchrdsns.com/**', route => route.fulfill({ status: 204, body: '' }));
+});
+
 test("StackBlitz launcher exposes the generated project without claiming a connected backend", async ({ page }) => {
   await page.goto("/demos/react/");
   await expect(page.getByRole("heading", { name: "React demo", exact: true })).toBeVisible();

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,19 +38,31 @@ test('pnpm shim fails closed on a missing POINT_GRAB_PNPM_CLI', () => {
   assert.equal(r.status, 127);
 });
 
-test('root CJS and Solid ESM configs anchor server cwd when listed from a sibling', () => {
+test('framework and both Solid consumer configs anchor server cwd when loaded from a sibling', () => {
   const sibling = mkdtempSync(join(tmpdir(), 'i0-config-'));
-  for (const [config, expected] of [
-    ['playwright.framework-matrix.config.ts', 'examples/vanilla'],
-    ['examples/solid/playwright.config.ts', 'examples/solid'],
+  for (const [config, framework, version, expected, testDir] of [
+    ['playwright.framework-matrix.config.ts', 'vanilla', '1', 'examples/vanilla', 'e2e/framework'],
+    ['playwright.framework-matrix.config.ts', 'solid', '2', 'examples/solid2', 'e2e/framework'],
+    ['examples/solid/playwright.config.ts', 'solid', '1', 'examples/solid', 'examples/solid/tests'],
+    ['examples/solid/playwright.config.ts', 'solid', '2', 'examples/solid2', 'examples/solid/tests'],
   ]) {
-    const env = { ...process.env, POINT_GRAB_FRAMEWORK: 'vanilla' };
+    const env = { ...process.env, POINT_GRAB_FRAMEWORK: framework, POINT_GRAB_SOLID_VERSION: version };
     delete env.POINT_GRAB_EVIDENCE_DIR;
-    const r = spawnSync(process.execPath, [join(root, 'node_modules/@playwright/test/cli.js'), 'test', '--list', '--forbid-only', `--config=${join(root, config)}`, '--reporter=json'], { cwd: sibling, env, encoding: 'utf8' });
+    // FullConfig.webServer is deliberately null for array configurations. Capture
+    // the actual imported user config, not the reporter's deprecated scalar field.
+    const serversFile = join(sibling, 'servers.json');
+    const wrapper = join(sibling, 'wrapper.config.mts');
+    writeFileSync(wrapper, `import imported from ${JSON.stringify(join(root, config))};\nimport { writeFileSync } from 'node:fs';\nconst config = imported.default ?? imported;\nwriteFileSync(${JSON.stringify(serversFile)}, JSON.stringify(config.webServer));\nexport default { ...config, testDir: ${JSON.stringify(join(root, testDir))} };\n`);
+    const r = spawnSync(process.execPath, [join(root, 'node_modules/@playwright/test/cli.js'), 'test', '--list', '--forbid-only', `--config=${wrapper}`, '--reporter=json'], { cwd: sibling, env, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
     const report = JSON.parse(r.stdout);
     assert.deepEqual(report.errors, []);
-    assert.equal(resolve(report.config.webServer.cwd), join(root, expected));
+    const servers = JSON.parse(readFileSync(serversFile, 'utf8'));
+    const entries = Array.isArray(servers) ? servers : [servers];
+    assert.equal(entries.length, 1);
+    assert.equal(resolve(entries[0].cwd), join(root, expected));
+    assert.equal(entries[0].reuseExistingServer, false);
+    if (version === '2') assert.ok(report.config.projects.every(p => p.outputDir.includes('solid2') || p.name === 'solid2'));
   }
 });
 

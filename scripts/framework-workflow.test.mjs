@@ -12,7 +12,7 @@ test('framework CI partitions all seven hosts, preserving one worker/server per 
   assert.ok(demos, 'the 2119-case serial run must be partitioned by host');
   assert.match(demos, /fail-fast: false/);
   const hosts = demos.match(/framework: \[([^\]]+)\]/)?.[1].split(',').map(x => x.trim());
-  assert.deepEqual(hosts, FRAMEWORKS);
+  assert.deepEqual(hosts, [...FRAMEWORKS, 'solid2']);
   assert.match(demos, /timeout-minutes: 20/);
   assert.match(demos, /node scripts\/verify-framework-matrix\.mjs "\$\{\{ matrix\.framework \}\}"/);
   assert.doesNotMatch(demos, /--grep|--max-failures|continue-on-error/);
