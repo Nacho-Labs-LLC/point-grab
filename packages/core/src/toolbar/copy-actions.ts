@@ -1,5 +1,5 @@
-import type { ElementContext, HtmlCleaner, Annotation, ContextFormatOptions, ComponentResolver, SourceResolver, ClassFilter } from '../types';
-import { buildElementContext } from '../clipboard/copy';
+import type { ElementContext, HtmlCleaner, Annotation, ContextFormatOptions } from '../types';
+import { buildElementContext, type CopyDeps, type CopyResult } from '../clipboard/copy';
 import type { PluginRegistry } from '../plugins/plugin-registry';
 import { formatCopyItems } from '../clipboard/format-copy';
 import { showToast } from '../overlay/toast';
@@ -10,16 +10,6 @@ export function showCaptureStatus(message: string): void {
   document.querySelector('#__point-grab-toast__ .point-grab-toast-icon')?.remove();
 }
 
-export interface LiveElementDeps {
-  getComponentResolver: () => ComponentResolver | null;
-  getSourceResolver: () => SourceResolver | null;
-  getMaxContextLines: () => number;
-  getContextFormatOptions?: () => ContextFormatOptions;
-  getClassFilters?: () => ClassFilter[];
-  getHtmlCleaners?: () => HtmlCleaner[];
-  pluginRegistry: PluginRegistry;
-}
-
 /**
  * Lifecycle-safe live Element copy. Mirrors clipboard/copy.ts copyElement (same context, hooks,
  * format, toast, history result) but re-checks disposal after every synchronous callback before
@@ -27,9 +17,9 @@ export interface LiveElementDeps {
  */
 export async function copyLiveElement(
   element: Element,
-  deps: LiveElementDeps,
+  deps: CopyDeps,
   isDisposed: () => boolean,
-): Promise<{ context: ElementContext; snippet: string } | null> {
+): Promise<CopyResult | null> {
   if (isDisposed()) return null;
   const htmlCleaners = deps.getHtmlCleaners?.() ?? [];
   const context = buildElementContext(element, deps.getComponentResolver(), deps.getSourceResolver(), deps.getClassFilters?.() ?? [], htmlCleaners);

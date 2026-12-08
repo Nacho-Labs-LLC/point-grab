@@ -3,6 +3,7 @@ import {
   chooseAction, pick, copyElement, clipboard, setClipboard,
 } from './fixtures.mts';
 import { checkpoint } from '../checkpoint';
+import { reviewFill } from '../review-test';
 
 test.beforeEach(async ({ page, errors }) => { void errors; await openApp(page); });
 
@@ -26,20 +27,20 @@ test('recovery: Copy Element pending pick retains the real snippet for history r
   test.info().annotations.push({ type: 'coverage', description: 'history-pending-recopy' });
 });
 
-test('recovery: Add Comment after explicit Element copy can continue picking a second element', async ({ page }) => {
+test('recovery: Add Comment after an ordinary grab can continue picking a second element', async ({ page }) => {
   await copyElement(page, profile.target(page));
   await expect(toast(page)).toContainText('Copied to clipboard');
   await chooseAction(page, 'Add Comment');
   const editor = page.getByRole('dialog', { name: 'Add comment', exact: true });
-  await editor.getByRole('textbox').fill(`${framework}: selected target first`);
-  await editor.getByRole('button', { name: 'Accept', exact: true }).click();
+  await reviewFill(editor.getByRole('textbox'), `${framework}: selected target first`);
+  await editor.getByRole('button', { name: 'Accept' }).click();
   await expect(toolbarButton(page, 'selection')).toHaveClass(/point-grab-btn-active/);
   await checkpoint(page, 'selected-target-comment-queued-picker-reactivated');
   await pick(page, profile.second(page));
   await expect(editor).toBeVisible();
-  await editor.getByRole('textbox').fill(`${framework}: picked target second`);
+  await reviewFill(editor.getByRole('textbox'), `${framework}: picked target second`);
   await checkpoint(page, 'second-target-comment-after-selected-target');
-  await editor.getByRole('button', { name: 'Accept', exact: true }).click();
+  await editor.getByRole('button', { name: 'Accept' }).click();
   await toolbarButton(page, 'copyPrompt').click();
   await expect.poll(() => clipboard(page)).toContain(`${framework}: picked target second`);
   const output = await clipboard(page);
@@ -76,25 +77,23 @@ test('recovery: real text inputs including shadow fields keep F and Ctrl+B nativ
   test.info().annotations.push({ type: 'coverage', description: 'native-input-shortcuts' });
 });
 
-test('recovery: denied incremental and final clipboard writes preserve accepted comments for End retry', async ({ page }) => {
+test('recovery: denied clipboard confirmation preserves queued comments for a successful retry', async ({ page }) => {
   await chooseAction(page, 'Add Comment');
   await pick(page, profile.target(page));
   const editor = page.getByRole('dialog', { name: 'Add comment', exact: true });
   const comment = `${framework}: keep this work after denied clipboard`;
-  await setClipboard(page, 'denied writes must preserve this clipboard');
-  await editor.getByRole('textbox').fill(comment);
+  await reviewFill(editor.getByRole('textbox'), comment);
+  await editor.getByRole('button', { name: 'Accept' }).click();
   // Explicit permission-boundary failure, not a fabricated successful clipboard.
   await page.evaluate(() => {
     const original = navigator.clipboard.writeText.bind(navigator.clipboard);
     Object.assign(window, { restoreClipboardForTest: () => Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: original }) });
     Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: () => Promise.reject(new DOMException('Intentional test denial', 'NotAllowedError')) });
   });
-  await editor.getByRole('button', { name: 'Accept', exact: true }).click();
-  await expect(toast(page)).toContainText('Copy failed; review notes kept');
-  expect(await clipboard(page)).toBe('denied writes must preserve this clipboard');
   await toolbarButton(page, 'copyPrompt').click();
-  await expect(toast(page)).toContainText('Copy failed; review notes kept');
-  await expect(toolbarButton(page, 'copyPrompt')).toHaveAccessibleName('End Capture & Copy 1 reviewed elements');
+  // Match the actionable retained-notes receipt, not the legacy generic copy error.
+  await expect(toast(page)).toHaveText('Copy failed; review notes kept. Use End Capture to retry');
+  await expect(toolbarButton(page, 'copyPrompt')).toHaveAccessibleName(/End Capture & Copy 1 reviewed element/);
   await checkpoint(page, 'intentional-clipboard-denial-queue-retained');
   await page.evaluate(() => (window as any).restoreClipboardForTest());
   await toolbarButton(page, 'copyPrompt').click();

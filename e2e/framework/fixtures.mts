@@ -1,5 +1,5 @@
-import { test as base, expect, type Locator, type Page } from '@playwright/test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { test as base, expect, reviewFill, type Locator, type Page } from '../review-test';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -8,6 +8,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createPointGrabMcpServer, createFileHistoryStore } from '../../packages/mcp-server/dist/index.js';
 import { profiles, type Framework, type Profile } from './profiles.mts';
+import { observeExecution, requireFreshScriptEntities } from './execution-evidence.mts';
 
 export { expect };
 
@@ -30,6 +31,9 @@ export const test = base.extend<{ errors: string[] }, { mcp: Mcp }>({
   mcp: [async ({}, use) => {
     const directory = await mkdtemp(join(tmpdir(), `point-grab-${framework}-`));
     const historyPath = join(directory, 'history.json');
+    // The 51-note integration sample must retain every server result for comparison.
+    // This disposable server capacity is independent of the browser's 50-row history.
+    await writeFile(historyPath, JSON.stringify({ entries: [], maxEntries: 1000 }));
     const app = createPointGrabMcpServer({ historyPath });
     await app.historyStore.ensureHistoryFile();
     const client = new Client({ name: 'framework-contract', version: '1' });
@@ -51,10 +55,12 @@ export const test = base.extend<{ errors: string[] }, { mcp: Mcp }>({
     expect(errors, 'uncaught page errors').toEqual([]);
   },
 
-  page: async ({ page, mcp }, use) => {
+  page: async ({ page, mcp }, use, info) => {
+    if(process.env.POINT_GRAB_I3_BIND==='1')await requireFreshScriptEntities(page);
+    const seal=process.env.POINT_GRAB_I3_BIND==='1'?observeExecution(page,info):null;
     await page.context().route('http://localhost:3456/**', (route) =>
       route.continue({ url: route.request().url().replace('http://localhost:3456', `http://127.0.0.1:${mcp.port}`) }));
-    await use(page);
+    try { await use(page); } finally { await seal?.(); }
   },
 });
 
@@ -79,14 +85,22 @@ export async function chooseAction(page: Page, label: string) {
   await page.getByRole('menuitem', { name: label, exact: true }).click();
 }
 
-/** Hold Ctrl+B, hover, click: opens the comment-first editor, never an Element copy. */
-export async function holdGrab(page: Page, target: Locator) {
+/** Comment-first selection, Skip the draft, End the empty session, then explicitly Copy Element. */
+export async function copyElement(page: Page, target: Locator) {
   await target.scrollIntoViewIfNeeded();
   await page.keyboard.down('Control'); await page.keyboard.down('b');
-  await target.hover();
-  await expect(overlay(page)).toBeVisible();
-  await target.click();
-  await page.keyboard.up('b'); await page.keyboard.up('Control');
+  try {
+    await target.hover();
+    await expect(overlay(page)).toBeVisible();
+    await target.click();
+  } finally { await page.keyboard.up('b'); await page.keyboard.up('Control'); }
+  const editor = page.getByRole('dialog', { name: 'Add comment', exact: true });
+  await expect(editor).toBeVisible();
+  await editor.getByRole('button', { name: 'Skip', exact: true }).click();
+  await toolbarButton(page, 'copyPrompt').click();
+  await expect(toolbarButton(page, 'selection')).not.toHaveClass(/point-grab-btn-active/);
+  await chooseAction(page, 'Copy Element');
+  await expect(toast(page)).toContainText('Copied to clipboard');
 }
 
 /** Hover + click while the picker is already active (toolbar selection mode or a pending action). */
@@ -95,6 +109,15 @@ export async function pick(page: Page, target: Locator) {
   await target.hover();
   await expect(overlay(page)).toBeVisible();
   await target.click();
+}
+
+/** Accept the automatically opened editor and wait for its aggregate clipboard write. */
+export async function acceptComment(page: Page, note: string) {
+  const editor = page.getByRole('dialog', { name: 'Add comment', exact: true });
+  await expect(editor).toBeVisible();
+  await reviewFill(editor.getByRole('textbox'), note);
+  await editor.getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect.poll(() => clipboard(page)).toContain(note);
 }
 
 export const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
@@ -174,30 +197,40 @@ export const transformOf = (target: Locator) => target.evaluate((el) => getCompu
 /** The first non-empty line of an element's rendered text. */
 export const firstLine = async (target: Locator) => (await target.innerText()).split('\n').map((l) => l.trim()).find(Boolean) ?? '';
 
-/** Copy a target through the explicit Element action, including replacement of a remembered target.
- * Selection itself is comment-first: Skip its draft, then request Element copy.
+/**
+ * An independent explicit live-Element demo probe, not a comment session.
+ * Clear History intentionally resets the previous target (scope §2.6), so Copy
+ * Element requests a fresh pick instead of copying the previous live target.
+ * Use actual Tab/Enter menu input: pointer activation outside a transient host
+ * popover can dismiss it before the pick. Never reopen, freeze or snapshot it.
+ * Library comment-first coverage continues to use copyElement/grab above.
  */
-export async function copyElement(page: Page, target: Locator, keyboardTools = false) {
-  await holdGrab(page, target);
-  const editor = page.getByRole('dialog', { name: 'Add comment', exact: true });
-  await expect(editor).toBeVisible();
-  const skip = editor.getByRole('button', { name: 'Skip', exact: true });
-  // Transient host UI can legitimately close on any outside mousedown. Use
-  // real keyboard tool controls to keep that target alive until Element copy.
-  if (keyboardTools) await skip.press('Enter'); else await skip.click();
-  // End this empty capture without clipboard I/O; retain the remembered target.
-  if (keyboardTools) await toolbarButton(page, 'copyPrompt').press('Enter');
-  else await toolbarButton(page, 'copyPrompt').click();
-  await expect(toolbarButton(page, 'copyPrompt')).not.toBeVisible();
-  if (keyboardTools) {
-    await toolbarButton(page, 'actions').press('Enter');
-    await page.getByRole('menuitem', { name: 'Copy Element', exact: true }).press('Enter');
-  } else await chooseAction(page, 'Copy Element');
+export async function grabLiveElement(page: Page, target: Locator) {
+  async function tabTo(control: Locator) {
+    for (let i = 0; i < 200; i++) {
+      if (await control.evaluate(el => el === document.activeElement)) return;
+      await page.keyboard.press('Tab');
+    }
+    throw new Error('Explicit live Element control was not reachable by Tab');
+  }
+  async function action(label: string) {
+    await tabTo(toolbarButton(page, 'actions'));
+    await page.keyboard.press('Enter');
+    const item = page.getByRole('menuitem', { name: label, exact: true });
+    await expect(item).toBeVisible();
+    await tabTo(item);
+    await page.keyboard.press('Enter');
+  }
+  await action('Clear History');
+  await action('Copy Element');
+  await pick(page, target);
   await expect(toast(page)).toContainText('Copied to clipboard');
+  return clipboard(page);
 }
 
-/** Return the actual explicit Element copy, not an unaccepted comment draft. */
-export async function grab(page: Page, target: Locator, keyboardTools = false) {
-  await copyElement(page, target, keyboardTools);
+/** Hold-to-grab `target` and return what landed on the clipboard. */
+export async function grab(page: Page, target: Locator) {
+  await copyElement(page, target);
+  await expect(toast(page)).toContainText('Copied to clipboard');
   return clipboard(page);
 }

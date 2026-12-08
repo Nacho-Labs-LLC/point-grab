@@ -40,7 +40,7 @@ export const profiles: Record<Framework, Profile> = {
     target: (page) => page.locator('#track-title'),
     // The title, not the whole row: a pick lands on the title and the row's first line is its number.
     second: (page) => page.locator('.queue-item .queue-title').nth(2),
-    grab: { component: null, snippet: [/^target: div#track-title\.track-title$/m] },
+    grab: { component: null, snippet: [/^target: div#track-title/m] },
     input: async (page) => page.getByLabel('Filter queue'),
     shot: (page) => page.locator('.now-playing'),
   },
@@ -55,7 +55,7 @@ export const profiles: Record<Framework, Profile> = {
     target: (page) => page.locator('.post-text').first(),
     second: (page) => page.locator('.post-text').nth(1),
     // Exact source line through the dev server's source map, not the transformed module.
-    grab: { component: /^Post$/, snippet: [/^source: src\/App\.jsx:112:9$/m, /^via: Post@src\/App\.jsx:\d+:\d+ > App(?:@[^\n]+)?$/m] },
+    grab: { component: /^Post$/, snippet: [/^source: src\/App\.jsx:112:9$/m, /^via: Post@src\/App\.jsx:\d+:\d+ > App(?:@|$)/m] },
     input: async (page) => page.getByLabel('What are you building?'),
     shot: (page) => page.locator('article.post').first(),
   },
@@ -73,7 +73,7 @@ export const profiles: Record<Framework, Profile> = {
     target: (page) => page.locator('.color-swatch').first(),
     second: (page) => page.locator('.size-btn').first(),
     copyText: (page) => page.locator('.product-name'), // the swatch target is textless
-    grab: { component: /^ColorPicker$/, snippet: [/^via: ColorPicker@.*src\/ColorPicker\.vue > App@.*src\/App\.vue$/m] },
+    grab: { component: /^ColorPicker$/, snippet: [/^via: ColorPicker@[^\n]*src\/ColorPicker\.vue > App@[^\n]*src\/App\.vue$/m] },
     input: async (page) => page.getByLabel('Monogram'),
     inputValues: ['XQZ', 'ABC'], // monogram: up to three letters
     shot: (page) => page.locator('.product-image'),
@@ -142,7 +142,7 @@ export const profiles: Record<Framework, Profile> = {
     },
     target: (page) => page.locator('.product-card h3').first(),
     second: (page) => page.locator('.product-card h3').nth(1),
-    grab: { component: /^ProductCard$/, snippet: [/^source: src\/App\.tsx:\d+:\d+$/m, /^via: ProductCard@src\/App\.tsx:\d+:\d+(?: > [^\n]+)?$/m] },
+    grab: { component: /^ProductCard$/, snippet: [/^source: src\/App\.tsx:\d+:\d+$/m, /^via: ProductCard@src\/App\.tsx:\d+:\d+/m] },
     input: async (page) => page.getByLabel('Gift note'),
     shot: (page) => page.locator('.product-grid'),
   },

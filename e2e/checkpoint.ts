@@ -20,6 +20,6 @@ export async function checkpoint(page: Page, name: string, options: { pauseMs?: 
     // mislabel a short-lived Updating/deploying state after it has already ended.
     await test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' });
     // Readability pauses are opt-in recording only; use zero for time-bound phases.
-    await page.waitForTimeout(options.pauseMs ?? 450);
+    await page.waitForTimeout(options.pauseMs ?? 1500);
   });
 }

@@ -320,11 +320,11 @@ class ForgeApp extends HTMLElement {
             <forge-mcp-status></forge-mcp-status>
           </div>
           <ol>
-            <li><strong>Grab</strong> Hold <kbd>Ctrl+B</kbd>, hover a service card or its Deploy button and click. You get the element's HTML and its custom-element ancestry through every shadow root.</li>
-            <li><strong>Comment</strong> Toolbar <kbd>⋯</kbd> → Add Comment, click an element, write a note. Queue a few, then Confirm &amp; Copy.</li>
+            <li><strong>Grab</strong> Hold <kbd>Ctrl+B</kbd>, hover a service card or its Deploy button and click. The comment editor opens automatically. For an uncommented grab, use Actions → Copy Element to copy HTML and custom-element ancestry through every shadow root.</li>
+            <li><strong>Comment</strong> Select an element to open its comment editor automatically, then write a note. Accept copies the combined prompt and keeps capture active. Skip continues without adding a note; End Capture finishes.</li>
             <li><strong>Freeze</strong> Hover <em>Release notes</em>, hold <kbd>Ctrl+B</kbd> and press <kbd>F</kbd>. The popover and the spark hold still. <kbd>Esc</kbd> resumes.</li>
             <li><strong>Screenshot</strong> <kbd>⋯</kbd> → Add screenshot and drag over a card mid-deploy. Shadow DOM and canvas sparklines are captured; inputs are redacted.</li>
-            <li><strong>History</strong> The clock button lists every grab. Click one to copy it again.</li>
+            <li><strong>History</strong> The clock keeps up to 50 saved Element texts and acknowledged screenshot summaries, not images or comment batches. Re-copy uses saved text. Text forwarding is best-effort; image Send waits for acknowledgement and retains failed work. A timeout may follow persistence; retry can duplicate it.</li>
           </ol>
         </section>
       </main>`;

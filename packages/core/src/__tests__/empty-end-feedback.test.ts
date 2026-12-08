@@ -18,6 +18,28 @@ function setup() {
  return {writes,accept() {target.dispatchEvent(new MouseEvent('mousemove',{bubbles:true})); target.click(); document.querySelector<HTMLTextAreaElement>('textarea')!.value='Original'; document.querySelector<HTMLButtonElement>('.point-grab-comment-submit')!.click();},remove() {document.querySelector<HTMLButtonElement>('[data-point-grab-marker="1"]')!.click(); [...document.querySelectorAll<HTMLButtonElement>('button')].find(b=>b.textContent==='Delete')!.click();}};
 }
 afterEach(()=>{api?.dispose();window.removeEventListener('point-grab:capture-session',onEvent);document.body.innerHTML='';vi.restoreAllMocks();});
+it.each([false, true])('End preserves host content with feedback classes (accepted note: %s)', async accepted => {
+ const { writes, accept } = setup();
+ const host = document.createElement('section');
+ host.innerHTML = '<div class="point-grab-select-flash">Host flash</div><div class="point-grab-select-pill">Host pill</div>';
+ document.body.append(host);
+ const hostChildren = [...host.children];
+ if (accepted) { accept(); writes[0].resolve(); await tick(); }
+ const owned = [...document.querySelectorAll('.point-grab-select-flash, .point-grab-select-pill')].filter(node => !host.contains(node));
+ expect(owned).toHaveLength(accepted ? 2 : 0);
+ try {
+  button('copyPrompt').click();
+  expect([...host.children]).toEqual(hostChildren);
+  expect(hostChildren.every(node => node.isConnected)).toBe(true);
+  expect(owned.every(node => !node.isConnected)).toBe(true);
+ } finally {
+  for (const write of writes) write.resolve();
+  await tick();
+ }
+ expect(api.isActive()).toBe(false);
+ expect([...host.children]).toEqual(hostChildren);
+});
+
 it('untouched empty End completes without a clipboard dispatch or copy/clear receipt',async()=>{
  const {writes}=setup(); button('copyPrompt').click(); await tick();
  expect(writes).toEqual([]); expect(api.isActive()).toBe(false); expect(events.map(e=>[e.action,e.annotationCount])).toEqual([['ended',0]]);

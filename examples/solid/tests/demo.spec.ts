@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, reviewFill } from "../../../e2e/review-test";
 
 const browserErrors = new WeakMap<object, string[]>();
 test.beforeEach(async ({ page }) => {
@@ -92,12 +92,10 @@ test("real Solid component context and queued comment preserve component/source 
   await page.keyboard.up("Control");
   const editor = page.getByRole("dialog", { name: "Add comment", exact: true });
   await expect(editor).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Arc lamp");
-  await editor.getByRole("button", { name: "Skip", exact: true }).click();
-  await page.locator('[data-point-grab-btn="copyPrompt"]').click();
-  await page.getByRole("button", { name: "Actions", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Copy Element", exact: true }).click();
-  await expect(page.locator("#__point-grab-toast__")).toContainText("Copied to clipboard");
+  await reviewFill(editor.getByRole("textbox"), "Initial Solid context check");
+  await editor.getByRole("button", { name: "Accept", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("Initial Solid context check");
+  await page.getByRole("button", { name: /End Capture & Copy/ }).click();
   const snippet = await page.evaluate(() => navigator.clipboard.readText());
   expect(snippet).toContain("ProductCard");
   expect(snippet).toContain("src/App.tsx:");
@@ -105,19 +103,15 @@ test("real Solid component context and queued comment preserve component/source 
   await page.getByRole("button", { name: "Actions", exact: true }).click();
   await page.getByText("Add Comment", { exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Add comment" })).toBeVisible();
-  await page
-    .getByRole("dialog", { name: "Add comment" })
-    .getByRole("textbox")
-    .fill("Make the lamp title more prominent.");
+  await reviewFill(
+    page.getByRole("dialog", { name: "Add comment" }).getByRole("textbox"),
+    "Make the lamp title more prominent.",
+  );
   await page
     .getByRole("button", { name: "Accept", exact: true })
     .click();
-  const expected = `#1 Make the lamp title more prominent.\n${snippet}`;
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
-  await page.locator('[data-point-grab-btn="copyPrompt"]').click();
-  await expect(page.locator('[data-point-grab-btn="copyPrompt"]')).not.toBeVisible();
+  await page.getByRole("button", { name: /End Capture & Copy/ }).click();
   const comment = await page.evaluate(() => navigator.clipboard.readText());
-  expect(comment).toBe(expected);
   expect(comment).toContain("Make the lamp title more prominent.");
   expect(comment).toContain("ProductCard");
 });

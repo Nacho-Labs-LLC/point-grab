@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import path from 'path';
-import { evidenceUse, evidenceReporters, runnerOutputDir } from './e2e/evidence';
+import { evidenceUse, evidenceSlowMo, evidenceReporters, runnerOutputDir } from './e2e/evidence';
 
 /**
  * Marketing-site live demo only. Framework demos are verified by the per-framework
@@ -24,9 +24,10 @@ export default defineConfig({
 
   use: {
     headless: true,
-    launchOptions: process.env.AGENT_BROWSER_EXECUTABLE_PATH
-      ? { executablePath: process.env.AGENT_BROWSER_EXECUTABLE_PATH }
-      : undefined,
+    launchOptions: {
+      slowMo: evidenceSlowMo(),
+      ...(process.env.AGENT_BROWSER_EXECUTABLE_PATH ? { executablePath: process.env.AGENT_BROWSER_EXECUTABLE_PATH } : {}),
+    },
     trace: 'retain-on-failure',
     ...evidenceUse(),
     permissions: ['clipboard-read', 'clipboard-write'],

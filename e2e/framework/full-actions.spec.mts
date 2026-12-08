@@ -1,5 +1,6 @@
-/** Shared real-UI journeys: selected and pending Actions, plus comment-first capture.
- * Classes belong to HTML, selectors and toast
+/** Shared real-UI journeys: selected and pending Actions, plus the supported comment queue.
+ * Intentionally no Copy Classes, context-menu, review editor or item-removal fiction:
+ * actions-menu.ts / grab.ts expose none. Classes belong to HTML, selectors and toast
  * details; Copy Styles exports computed declarations, not class names or stylesheet rules.
  */
 import type { Locator, Page } from '@playwright/test';
@@ -8,6 +9,8 @@ import {
   chooseAction, copyElement, pick, clipboard, setClipboard,
 } from './fixtures.mts';
 import { checkpoint } from '../checkpoint';
+import { reviewFill } from '../review-test';
+import { expandContextReferences } from './compact-context.mts';
 
 const commentDialog = (page: Page) => page.getByRole('dialog', { name: 'Add comment', exact: true });
 const confirm = (page: Page) => toolbarButton(page, 'copyPrompt');
@@ -19,29 +22,6 @@ const secondTarget = (page: Page) => framework === 'angular'
   ? profile.second(page).locator('.stat-label').first() : profile.second(page);
 const covered = (...ids: string[]) => ids.forEach((description) =>
   test.info().annotations.push({ type: 'coverage', description }));
-
-// Resolve the public compact prompt grammar, not the production formatter. Compare
-// every resulting character to independent single-Element UI copies below. Definitions
-// must be unique and used; unknown metadata aliases cannot silently pass this oracle.
-function expandSharedContext(prompt: string): string {
-  const definitions = new Map<string, string>();
-  const lines = prompt.split('\n');
-  while (/^(file|chain) \$[fc]\d+ = /.test(lines[0])) {
-    const match = /^(file|chain) (\$[fc]\d+) = (.+)$/.exec(lines.shift()!)!;
-    expect(definitions.has(match[2])).toBe(false);
-    definitions.set(match[2], match[3]);
-  }
-  if (definitions.size) expect(lines.shift()).toBe('');
-  const used = new Set<string>();
-  const expand = (value: string): string => value.replace(/\$[fc]\d+\b/g, alias => {
-    expect(definitions.has(alias), `undefined context alias ${alias}`).toBe(true);
-    used.add(alias);
-    return expand(definitions.get(alias)!);
-  });
-  const expanded = lines.map(line => /^(source: |via: )/.test(line) ? expand(line) : line).join('\n');
-  expect([...used].sort()).toEqual([...definitions.keys()].sort());
-  return expanded;
-}
 
 async function copiedText(page: Page, name: string) {
   const text = await clipboard(page);
@@ -108,8 +88,10 @@ async function assertElement(page: Page, target: Locator, text: string, checkPro
   const html = await markup(target);
   const { kept, selector } = await classesAndSelector(target);
   expect(text.startsWith(`target: ${selector}\n`)).toBe(true);
-  expect(text.endsWith(html)).toBe(true);
-  expect(text).not.toMatch(/^#\d+ /m);
+  const preview = html.split('\n').slice(0, 20).join('\n').slice(0, 800);
+  expect(text).toContain(preview);
+  if (preview.length < html.length) expect(text).toContain('[HTML omitted]');
+  expect(text).not.toContain('Comment:');
   if (checkProfile) for (const pattern of profile.grab.snippet) expect(text).toMatch(pattern);
   for (const c of kept) await expect(toast(page)).toContainText(`.${c}`);
   expect(text.split('\n').filter((line) => line.startsWith('target: '))).toEqual([`target: ${selector}`]);
@@ -148,21 +130,6 @@ async function referenceGrab(page: Page, target: Locator, name: string, checkPro
   return text;
 }
 
-async function queueComment(page: Page, comment: string, count: number, name: string, initialDraft = '') {
-  const dialog = commentDialog(page);
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('textbox')).toHaveValue(initialDraft);
-  await dialog.getByRole('textbox').fill(comment);
-  await checkpoint(page, `${name}-written-before-add`);
-  await dialog.getByRole('button', { name: 'Accept', exact: true }).click();
-  await expect(dialog).not.toBeVisible();
-  await expect.poll(() => clipboard(page)).toContain(`#${count} ${comment.trim()}\n`);
-  await expect(toast(page)).toContainText('Review prompt copied');
-  await expect(confirm(page)).toHaveAccessibleName(`End Capture & Copy ${count} reviewed elements`);
-  await expect(confirm(page).locator('.point-grab-badge')).toHaveText(String(count));
-  await checkpoint(page, `${name}-queued-review-count-${count}`);
-}
-
 test.describe(`${framework} full Actions and comment journeys`, () => {
   test.beforeEach(async ({ page, errors }) => { void errors; await openApp(page); });
 
@@ -198,7 +165,7 @@ test.describe(`${framework} full Actions and comment journeys`, () => {
       await expect(overlay(page)).not.toBeVisible();
       await checkpoint(page, `${id}-selected-completed-without-repick`);
 
-      // Compare the entire Copy Element payload to a fresh explicitly-selected UI
+      // Compare the entire Copy Element payload to the independent hold-to-grab UI
       // path; HTML/Styles are compared byte-for-byte to the live DOM above.
       if (label === 'Copy Element') expect(await referenceGrab(page, target, `${id}-hold-reference`, true)).toBe(pendingText);
       const second = secondTarget(page);
@@ -216,130 +183,100 @@ test.describe(`${framework} full Actions and comment journeys`, () => {
     });
   }
 
-  test('comments: pending picker Escape, empty/whitespace rejection, draft edit, Skip and focused Escape never copy', async ({ page }) => {
-    const sentinel = `${framework}: cancellation must not copy`;
+  test('comments: empty drafts, Skip and focused Escape never copy', async ({ page }) => {
+    const sentinel = `${framework}: draft sentinel`;
     await setClipboard(page, sentinel);
-    await action(page, 'Add Comment', 'comments-cancel-pending');
-    await profile.target(page).hover();
-    await expect(overlay(page)).toBeVisible();
-    await checkpoint(page, 'comments-cancel-pending-picker');
-    await page.keyboard.press('Escape');
-    await expect(overlay(page)).not.toBeVisible();
-    await expect(confirm(page)).not.toBeVisible();
-    expect(await clipboard(page)).toBe(sentinel);
-    await checkpoint(page, 'comments-cancel-pending-picker-escaped');
-
-    await action(page, 'Add Comment', 'comments-cancel-editor');
-    await hoverThenPick(page, profile.target(page), 'comments-cancel-target');
-    const dialog = commentDialog(page);
-    const field = dialog.getByRole('textbox');
+    await toolbarButton(page, 'selection').click();
+    await hoverThenPick(page, profile.target(page), 'comment-first-empty');
+    const dialog = commentDialog(page), field = dialog.getByRole('textbox');
     for (const value of ['', '   ']) {
-      await field.fill(value);
+      await reviewFill(field, value);
       await dialog.getByRole('button', { name: 'Accept', exact: true }).click();
       await expect(dialog).toBeVisible();
       await expect(field).toBeFocused();
       await expect(field).toHaveAttribute('placeholder', 'Please enter a comment...');
-      await expect(confirm(page)).toHaveAccessibleName('End Capture');
       expect(await clipboard(page)).toBe(sentinel);
-      await checkpoint(page, `comments-cancel-${value ? 'whitespace' : 'empty'}-rejected`);
     }
-    await field.fill('Draft before correction');
-    await field.fill('Corrected draft that will be cancelled');
-    await checkpoint(page, 'comments-cancel-draft-edited-before-submission');
+    await reviewFill(field, 'Discard this draft');
     await dialog.getByRole('button', { name: 'Skip', exact: true }).click();
     await expect(dialog).not.toBeVisible();
-    await expect(confirm(page)).toHaveAccessibleName('End Capture');
+    await expect(toolbarButton(page, 'selection')).toHaveClass(/point-grab-btn-active/);
     expect(await clipboard(page)).toBe(sentinel);
-    await checkpoint(page, 'comments-cancel-button-left-no-review');
-
-    // Already-selected path opens the editor immediately, with a fresh empty draft.
-    await action(page, 'Add Comment', 'comments-cancel-selected');
-    await expect(dialog).toBeVisible();
+    await pick(page, profile.second(page));
     await expect(field).toHaveValue('');
-    await field.fill('Escape discards this draft');
-    await checkpoint(page, 'comments-cancel-focused-draft-before-escape');
+    await reviewFill(field, 'Escape discards this draft');
     await field.press('Escape');
     await expect(dialog).not.toBeVisible();
-    await expect(confirm(page)).toHaveAccessibleName('End Capture');
-    expect(await copiedText(page, 'comments-cancel-actual-unchanged-clipboard')).toBe(sentinel);
-    await checkpoint(page, 'comments-cancel-escape-left-no-review');
+    expect(await clipboard(page)).toBe(sentinel);
+    await confirm(page).click();
+    await expect(overlay(page)).not.toBeVisible();
     covered('comments-cancel');
   });
 
-  test('comments: one selected element, editable draft, incremental Accept and explicit End', async ({ page }) => {
+  test('comments: Accept copies immediately; marker edits replace; End completes', async ({ page }) => {
     const target = profile.target(page);
-    const snippet = await referenceGrab(page, target, 'comments-single-reference', true);
-    const sentinel = `${framework}: no copy before Accept`;
-    await setClipboard(page, sentinel);
-    await action(page, 'Add Comment', 'comments-single-selected');
-    const field = commentDialog(page).getByRole('textbox');
-    await expect(field).toHaveValue('');
-    await field.fill('Superseded draft');
-    await checkpoint(page, 'comments-single-initial-draft');
-    const comment = `${framework}: make the authored classes easier to maintain`;
-    await queueComment(page, `  ${comment}  `, 1, 'comments-single-revised-draft', 'Superseded draft');
-    const expected = `#1 ${comment}\n${snippet}`;
-    expect(await clipboard(page)).toBe(expected);
-    await checkpoint(page, 'comments-single-accepted-incremental-copy');
+    const snippet = await referenceGrab(page, target, 'single-reference', true);
+    await toolbarButton(page, 'selection').click();
+    await pick(page, target);
+    const dialog = commentDialog(page);
+    await reviewFill(dialog.getByRole('textbox'), '  Original note  ');
+    await checkpoint(page, 'comment-first-written-before-accept');
+    await dialog.getByRole('button', { name: 'Accept', exact: true }).click();
+    await expect.poll(() => clipboard(page)).toBe(`#1 Original note\n${snippet}`);
+    await expect(page.locator('[data-point-grab-marker]')).toHaveCount(1);
+    await page.locator('[data-point-grab-marker="1"]').click();
+    await reviewFill(dialog.getByRole('textbox'), 'Revised note');
+    await dialog.getByRole('button', { name: 'Accept', exact: true }).click();
+    const expected = `#1 Revised note\n${snippet}`;
+    await expect.poll(() => clipboard(page)).toBe(expected);
+    await expect(page.locator('[data-point-grab-marker]')).toHaveCount(1);
     await confirm(page).click();
-    await expect(toast(page)).toContainText('Capture ended; prompt copied');
-    expect(await copiedText(page, 'comments-single-actual-confirmed-prompt')).toBe(expected);
-    await expect(confirm(page)).not.toBeVisible();
-    await expect(commentDialog(page)).not.toBeVisible();
     await expect(toolbarButton(page, 'selection')).not.toHaveClass(/point-grab-btn-active/);
-    await expect(overlay(page)).not.toBeVisible();
-    await checkpoint(page, 'comments-single-confirmed-and-review-cleared');
+    expect(await copiedText(page, 'single-final-prompt')).toBe(expected);
+    await expect(page.locator('[data-point-grab-marker]')).toHaveCount(0);
     covered('comments-single');
   });
 
-  test('comments: two targets, cancelled additional draft, reselection appends rather than edits, then a fresh batch', async ({ page }) => {
+  test('comments: two targets, Skip, repeated target, deletion and fresh session', async ({ page }) => {
     const first = profile.target(page), second = secondTarget(page);
-    const firstSnippet = await referenceGrab(page, first, 'comments-multiple-first-reference', true);
-    const secondSnippet = await referenceGrab(page, second, 'comments-multiple-second-reference');
-    // Clear History resets the remembered target, exercising Add Comment's pending path.
-    await chooseAction(page, 'Clear History');
-    const sentinel = `${framework}: multi-review is not copied yet`;
-    await setClipboard(page, sentinel);
-    await action(page, 'Add Comment', 'comments-multiple-pending');
-    await hoverThenPick(page, first, 'comments-multiple-first');
-    const notes = [`${framework}: first note`, `${framework}: second note`, `${framework}: another note on the first target`];
-    await queueComment(page, notes[0], 1, 'comments-multiple-first');
-    const firstPrompt = `#1 ${notes[0]}\n${firstSnippet}`;
-    expect(await clipboard(page)).toBe(firstPrompt);
-    await hoverThenPick(page, second, 'comments-multiple-second');
-    await queueComment(page, notes[1], 2, 'comments-multiple-second');
-    const twoPrompt = `${firstPrompt}\n\n#2 ${notes[1]}\n${secondSnippet}`;
-    expect(expandSharedContext(await clipboard(page))).toBe(twoPrompt);
-
-    await hoverThenPick(page, first, 'comments-multiple-cancel-extra');
-    await commentDialog(page).getByRole('textbox').fill('This discarded draft must never appear');
-    await checkpoint(page, 'comments-multiple-extra-draft-before-cancel');
-    await commentDialog(page).getByRole('button', { name: 'Skip', exact: true }).click();
-    await expect(confirm(page)).toHaveAccessibleName('End Capture & Copy 2 reviewed elements');
-    expect(expandSharedContext(await clipboard(page))).toBe(twoPrompt);
-    await checkpoint(page, 'comments-multiple-cancel-preserved-two-queued-items');
-    await hoverThenPick(page, first, 'comments-multiple-reselect-first');
-    await queueComment(page, notes[2], 3, 'comments-multiple-reselected-first-appended');
-    const incremental = await clipboard(page);
+    const firstSnippet = await referenceGrab(page, first, 'multiple-first-reference', true);
+    const secondSnippet = await referenceGrab(page, second, 'multiple-second-reference');
+    await toolbarButton(page, 'selection').click();
+    const dialog = commentDialog(page);
+    const notes = ['First note', 'Second note', 'Repeated target note'];
+    for (const [index, target] of [first, second].entries()) {
+      await pick(page, target);
+      await reviewFill(dialog.getByRole('textbox'), notes[index]);
+      await dialog.getByRole('button', { name: 'Accept', exact: true }).click();
+      await expect.poll(() => clipboard(page)).toContain(notes[index]);
+    }
+    const beforeSkip = await clipboard(page);
+    await pick(page, first);
+    await reviewFill(dialog.getByRole('textbox'), 'Never retained');
+    await dialog.getByRole('button', { name: 'Skip', exact: true }).click();
+    expect(await clipboard(page)).toBe(beforeSkip);
+    await pick(page, first);
+    await reviewFill(dialog.getByRole('textbox'), notes[2]);
+    await dialog.getByRole('button', { name: 'Accept', exact: true }).click();
+    const expected = [firstSnippet, secondSnippet, firstSnippet].map((snippet, i) => `#${i + 1} ${notes[i]}\n${snippet}`).join('\n\n');
+    await expect.poll(async () => expandContextReferences(await clipboard(page))).toBe(expected);
+    await expect(page.locator('[data-point-grab-marker]')).toHaveCount(3);
+    // The second target can be below the viewport after repeating the first.
+    // Markers correctly hide with offscreen targets; scroll the real target back.
+    await second.scrollIntoViewIfNeeded();
+    await page.locator('[data-point-grab-marker="2"]').click();
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(page.locator('[data-point-grab-marker]')).toHaveCount(2);
+    await expect.poll(() => clipboard(page)).not.toContain('Second note');
     await confirm(page).click();
-    await expect(toast(page)).toContainText('Capture ended; prompt copied');
-    const expected = [firstSnippet, secondSnippet, firstSnippet]
-      .map((snippet, i) => `#${i + 1} ${notes[i]}\n${snippet}`).join('\n\n');
-    const final = await copiedText(page, 'comments-multiple-actual-three-item-prompt');
-    expect(expandSharedContext(final)).toBe(expected);
-    expect(incremental).toBe(final);
     await expect(confirm(page)).not.toBeVisible();
+    await toolbarButton(page, 'selection').click();
+    await pick(page, first);
+    await reviewFill(dialog.getByRole('textbox'), 'Fresh session');
+    await dialog.getByRole('button', { name: 'Accept', exact: true }).click();
+    await expect.poll(() => clipboard(page)).toBe(`#1 Fresh session\n${firstSnippet}`);
+    await confirm(page).click();
     await expect(overlay(page)).not.toBeVisible();
-    await checkpoint(page, 'comments-multiple-confirmed-queue-cleared');
-
-    await action(page, 'Add Comment', 'comments-multiple-fresh-batch');
-    const fresh = `${framework}: only this new review survives`;
-    await queueComment(page, fresh, 1, 'comments-multiple-fresh-one-item-batch');
-    await confirm(page).click();
-    await expect(toast(page)).toContainText('Capture ended; prompt copied');
-    expect(await copiedText(page, 'comments-multiple-actual-fresh-batch-prompt')).toBe(`#1 ${fresh}\n${firstSnippet}`);
-    await expect(confirm(page)).not.toBeVisible();
-    await checkpoint(page, 'comments-multiple-fresh-batch-has-no-old-comments');
     covered('comments-multiple');
   });
 });

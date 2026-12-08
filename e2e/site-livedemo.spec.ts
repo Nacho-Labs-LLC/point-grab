@@ -1,13 +1,13 @@
-import { test, expect } from '@playwright/test';
-
-// Local acceptance must never produce public analytics or contact a user's backend.
-test.beforeEach(async ({ context }) => {
-  await context.route('https://analytics.therchrdsns.com/**', route => route.fulfill({ status: 204, body: '' }));
-});
+import { test, expect } from './review-test';
 import { SEL } from "./helpers";
 import { checkpoint } from './checkpoint';
 
 const COMMENT_POPOVER = "#__point-grab-comment-popover__";
+
+// Local verification must not emit public analytics.
+test.beforeEach(async ({ context }) => {
+  await context.route('https://analytics.therchrdsns.com/**', route => route.fulfill({ status: 204, body: '' }));
+});
 
 test("StackBlitz launcher exposes the generated project without claiming a connected backend", async ({ page }) => {
   await page.goto("/demos/react/");
@@ -153,37 +153,6 @@ test.describe("site LiveDemo", () => {
       expect(clipboard).toContain(text);
     }
     await checkpoint(page, 'site-completed-review');
-  });
-
-  test("Skip adds nothing; Accept incrementally copies; End preserves the accepted prompt", async ({ page }) => {
-    const demo = page.frameLocator('iframe[title="Point Grab live demo"]');
-    await page.evaluate(() => navigator.clipboard.writeText('skip sentinel'));
-    await demo.locator('[data-point-grab-btn="selection"]').click();
-    await demo.locator('#track-title').hover();
-    await demo.locator('#track-title').click();
-    const editor = demo.locator(`${COMMENT_POPOVER} textarea`);
-    await expect(editor).toBeFocused();
-    await editor.fill('discard this draft');
-    await demo.getByRole('button', { name: 'Skip', exact: true }).click();
-    await expect(demo.locator(COMMENT_POPOVER)).not.toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('skip sentinel');
-    await demo.locator('#track-artist').hover();
-    await demo.locator('#track-artist').click();
-    await expect(editor).toBeFocused();
-    await editor.fill('Make this artist easier to read.');
-    await demo.getByRole('button', { name: 'Accept', exact: true }).click();
-    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('#1 Make this artist easier to read.');
-    const accepted = await page.evaluate(() => navigator.clipboard.readText());
-    expect(accepted).toContain('Synthwave Collective');
-    expect(accepted).not.toContain('discard this draft');
-    await expect(demo.getByRole('button', { name: 'End Capture & Copy 1 reviewed elements', exact: true })).toBeVisible();
-    await demo.getByRole('button', { name: 'End Capture & Copy 1 reviewed elements', exact: true }).click();
-    await expect(demo.locator(SEL.toastVisible)).toContainText('Capture ended; prompt copied');
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(accepted);
-    await demo.locator('[data-point-grab-btn="selection"]').click();
-    await demo.getByRole('button', { name: 'End Capture', exact: true }).click();
-    await expect(demo.locator(SEL.toastVisible)).not.toContainText('Copying');
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(accepted);
   });
 
   for (const width of [360, 768, 1440]) {

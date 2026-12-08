@@ -28,7 +28,7 @@ import { createActionsMenu } from './toolbar/actions-menu';
 import { createCommentPopover } from './toolbar/comment-popover';
 import { copyLiveElement, copyElementHtml, copyElementStyles, copyWithComment, copyAnnotationsAsPrompt, showCaptureStatus } from './toolbar/copy-actions';
 import { createFreezeOverlay } from './overlay/freeze-overlay';
-import { showSelectFeedback, disposeFeedbackStyles } from './overlay/select-feedback';
+import { showSelectFeedback, clearSelectFeedback, disposeFeedbackStyles } from './overlay/select-feedback';
 import { TOOLBAR_TOAST_OFFSET } from './constants';
 import { createScreenGrab } from './screen-grab';
 import { createCaptureMarkers } from './overlay/capture-markers';
@@ -232,7 +232,6 @@ function createPointGrabInstance(options?: Partial<PointGrabOptions>): PointGrab
       },
     };
   }
-
   const captureMarkers = createCaptureMarkers(index => {
     if (finishingCapture || commentPopover.isVisible() || disposed || screenGrabBusy || !store.state.active || !store.state.options.enabled || !store.state.toolbar.visible) return;
     const annotation = annotations[index];
@@ -506,8 +505,7 @@ function createPointGrabInstance(options?: Partial<PointGrabOptions>): PointGrab
   async function copyAnnotationsPrompt(): Promise<void> {
     if (finishingCapture || disposed) return;
     finishingCapture = true;
-    // End owns only tool-created feedback; matching host classes are not ours.
-    disposeFeedbackStyles();
+    clearSelectFeedback();
     const needsWrite = annotations.length || captureWrite || captureCopyFailed;
     // An untouched empty capture performs no clipboard I/O: don't announce a copy.
     showCaptureStatus(needsWrite ? 'Copying reviewed prompt… Please wait' : 'Capture ended');
@@ -890,9 +888,7 @@ function createPointGrabInstance(options?: Partial<PointGrabOptions>): PointGrab
       if (disposed) return;
       if (plugin.options) {
         store.state.options = { ...store.state.options, ...plugin.options };
-        // Proxy options setter synchronously notifies the enabled subscriber:
-        // disabling deactivates, and a user onDeactivate hook can dispose here.
-        if (disposed) return;
+        if (disposed) return; // Enabled subscribers can dispose during onDeactivate.
       }
       if (plugin.theme) {
         themeManager.applyOverrides(plugin.theme);

@@ -6,12 +6,16 @@
  */
 import {
   test, expect, framework, profile, openApp, toolbar, toolbarButton, overlay, freezeLayer, toast,
-  selectDialog, reviewDialog, preview, chooseAction, holdGrab, copyElement, pick, clipboard, setClipboard,
+  selectDialog, reviewDialog, preview, chooseAction, copyElement, pick, clipboard, setClipboard,
   nextInspect, openScreenshot, regionOf, dragRegion, comparePreviewTo, transformOf, firstLine, settleScroll,
 } from './fixtures.mts';
 import { checkpoint } from '../checkpoint';
+import { reviewFill } from '../review-test';
+import { expandContextReferences } from './compact-context.mts';
 
-const FRAMEWORK_ATTRS = /data-v-[a-f0-9]|_ngcontent|_nghost|ng-reflect|data-point-grab-|class="[^"]*svelte-[a-z0-9]{4,}|data-reactroot/;
+// Svelte filters generated classes from selectors, not serialized HTML classes.
+// Keep attribute-cleaning assertions independent from selector-class assertions.
+const FRAMEWORK_ATTRS = /data-v-[a-f0-9]|_ngcontent|_nghost|ng-reflect|data-point-grab-|data-reactroot/;
 
 test.describe(`${framework} demo`, () => {
   test.beforeEach(async ({ page, errors }) => { void errors; await openApp(page); });
@@ -34,7 +38,7 @@ test.describe(`${framework} demo`, () => {
     await expect(status).toContainText('npx @point-grab/mcp-server');
   });
 
-  test('explicit Element copies HTML + adapter context, persists it to MCP, and history re-copies or clears it', async ({ page, mcp }) => {
+  test('explicit Copy Element copies HTML + adapter context, persists it to MCP, and history re-copies or clears it', async ({ page, mcp }) => {
     const target = await profile.interact(page);
     const text = (await target.innerText()).trim();
     const response = nextInspect(page, mcp);
@@ -73,30 +77,30 @@ test.describe(`${framework} demo`, () => {
     await expect(history).toContainText('No elements inspected yet');
   });
 
-  test('toolbar selection is comment-first: Accept copies notes, Skip preserves them, End leaves capture', async ({ page, mcp }) => {
+  test('comment-first selection accepts, skips and ends explicitly', async ({ page, mcp }) => {
+    const before = (await mcp.history()).entries.length;
     const selection = toolbarButton(page, 'selection');
     const editor = page.getByRole('dialog', { name: 'Add comment', exact: true });
-    const before = (await mcp.history()).entries.length;
-    await setClipboard(page, 'unaccepted draft must not copy');
+    await setClipboard(page, 'selection sentinel');
     await selection.click();
     await expect(selection).toHaveClass(/point-grab-btn-active/);
     await pick(page, profile.target(page));
     await expect(editor).toBeVisible();
-    expect(await clipboard(page)).toBe('unaccepted draft must not copy');
-    await editor.getByRole('textbox').fill(`${framework}: toolbar note`);
+    expect(await clipboard(page)).toBe('selection sentinel');
+    await reviewFill(editor.getByRole('textbox'), `${framework}: accepted target`);
     await editor.getByRole('button', { name: 'Accept', exact: true }).click();
-    await expect.poll(() => clipboard(page)).toContain(`#1 ${framework}: toolbar note\n`);
-    expect(await clipboard(page)).toContain(await firstLine(profile.target(page)));
+    await expect.poll(() => clipboard(page)).toContain(`${framework}: accepted target`);
     const accepted = await clipboard(page);
-    expect((await mcp.history()).entries).toHaveLength(before);
     await pick(page, profile.second(page));
-    await editor.getByRole('textbox').fill('discard this note');
     await editor.getByRole('button', { name: 'Skip', exact: true }).click();
     expect(await clipboard(page)).toBe(accepted);
-    await selection.click();
-    await expect(toast(page)).toContainText('Capture ended; prompt copied');
-    expect(await clipboard(page)).toBe(accepted);
+    await expect(selection).toHaveClass(/point-grab-btn-active/);
+    expect((await mcp.history()).entries).toHaveLength(before);
+    const delivered = nextInspect(page, mcp);
+    await toolbarButton(page, 'copyPrompt').click();
+    expect((await (await delivered).json()).success).toBe(true);
     await expect(selection).not.toHaveClass(/point-grab-btn-active/);
+    expect(await clipboard(page)).toBe(accepted);
     await profile.target(page).hover();
     await expect(overlay(page)).not.toBeVisible();
   });
@@ -117,27 +121,23 @@ test.describe(`${framework} demo`, () => {
     expect(await clipboard(page)).toMatch(/\n {2}[a-z-]+: .+;/);
   });
 
-  test('comment batch: Accept updates two notes incrementally, End copies one prompt', async ({ page }) => {
+  test('comment batch: two elements with notes → End Capture & Copy produces one prompt', async ({ page }) => {
     const dialog = page.getByRole('dialog', { name: 'Add comment' });
     await chooseAction(page, 'Add Comment');
     await pick(page, profile.target(page));
-    await dialog.getByRole('textbox').fill(`${framework}: make this bolder`);
+    await reviewFill(dialog.getByRole('textbox'), `${framework}: make this bolder`);
     await checkpoint(page, '03-element-comment-editor');
-    await dialog.getByRole('button', { name: 'Accept', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Accept' }).click();
     await pick(page, profile.second(page));
-    await dialog.getByRole('textbox').fill(`${framework}: align this left`);
-    await dialog.getByRole('button', { name: 'Accept', exact: true }).click();
-    await expect.poll(() => clipboard(page)).toContain(`#2 ${framework}: align this left\n`);
-    const incremental = await clipboard(page);
-    await toolbarButton(page, 'copyPrompt').click();
-    await expect(toolbarButton(page, 'copyPrompt')).not.toBeVisible();
-    expect(await clipboard(page)).toBe(incremental);
+    await reviewFill(dialog.getByRole('textbox'), `${framework}: align this left`);
+    await dialog.getByRole('button', { name: 'Accept' }).click();
+    await page.getByRole('button', { name: 'End Capture & Copy 2 reviewed elements' }).click();
     await checkpoint(page, '04-two-comments-confirmed-and-copied');
     const prompt = await clipboard(page);
-    expect(prompt).toContain(`#1 ${framework}: make this bolder\n`);
-    expect(prompt).toContain(`#2 ${framework}: align this left\n`);
+    expect(prompt).toContain(`#1 ${framework}: make this bolder`);
+    expect(prompt).toContain(`#2 ${framework}: align this left`);
     if (process.env.POINT_GRAB_EVIDENCE_DIR) await test.info().attach('actual-copied-two-element-prompt', { body: prompt, contentType: 'text/plain' });
-    if (profile.grab.component) expect(prompt).toMatch(new RegExp(`(?:via: | = | > )${profile.grab.component.source.replace(/^\^|\$$/g, '')}\\b`));
+    if (profile.grab.component) expect(expandContextReferences(prompt)).toMatch(new RegExp(`via: ${profile.grab.component.source.replace(/^\^|\$$/g, '')}\\b`));
   });
 
   test('Freeze holds motion and a hover-only detail; Escape resumes; reduced motion stays still', async ({ page }) => {
@@ -195,20 +195,18 @@ test.describe(`${framework} demo`, () => {
     }
   });
 
-  test('an accepted comment survives a cancelled screenshot and remains in End Capture', async ({ page, mcp }) => {
+  test('a queued comment survives a cancelled screenshot and is still in End Capture & Copy', async ({ page, mcp }) => {
     await chooseAction(page, 'Add Comment');
     await pick(page, profile.target(page));
     const dialog = page.getByRole('dialog', { name: 'Add comment' });
-    await dialog.getByRole('textbox').fill(`${framework}: queued before a screenshot`);
-    await dialog.getByRole('button', { name: 'Accept', exact: true }).click();
-    await expect.poll(() => clipboard(page)).toContain(`${framework}: queued before a screenshot`);
+    await reviewFill(dialog.getByRole('textbox'), `${framework}: queued before a screenshot`);
+    await dialog.getByRole('button', { name: 'Accept' }).click();
     const before = (await mcp.history()).entries.length;
     await openScreenshot(page);
     await selectDialog(page).getByRole('button', { name: 'Cancel', exact: true }).click();
     expect((await mcp.history()).entries).toHaveLength(before);
-    await toolbarButton(page, 'copyPrompt').click();
-    await expect(toolbarButton(page, 'copyPrompt')).not.toBeVisible();
-    expect(await clipboard(page)).toContain(`#1 ${framework}: queued before a screenshot\n`);
+    await page.getByRole('button', { name: /^End Capture & Copy/ }).click();
+    expect(await clipboard(page)).toContain(`#1 ${framework}: queued before a screenshot`);
   });
 
   test('Freeze → Add screenshot keeps the frozen hover detail and captures it', async ({ page }) => {
@@ -259,7 +257,7 @@ test.describe(`${framework} demo`, () => {
     const src = await preview(page).getAttribute('src');
 
     const comment = `${framework}: tighten this spacing`;
-    await page.getByRole('textbox', { name: 'Comment', exact: true }).fill(comment);
+    await reviewFill(page.getByRole('textbox', { name: 'Comment', exact: true }), comment);
     await checkpoint(page, '09-recaptured-preview-and-comment');
     const before = (await mcp.history()).entries.length;
     await page.route('http://localhost:3456/inspect', (route) => route.fulfill({ status: 503, headers: { 'Access-Control-Allow-Origin': '*' }, body: '{}' }));
@@ -288,6 +286,8 @@ test.describe(`${framework} demo`, () => {
     const result = await mcp.client.callTool({ name: 'point_grab_get', arguments: { id: entry.id } });
     expect(result.content).toContainEqual({ type: 'image', mimeType: 'image/png', data: entry.context.screenGrab.data });
     expect(JSON.stringify(result.content)).toContain(comment);
+    expect(entry.context.screenGrab.region).toEqual({ ...box, x: box.x + await page.evaluate(() => scrollX), y: box.y + await page.evaluate(() => scrollY) });
+    await test.info().attach('complete-image-ack-disk-tool', { body: JSON.stringify({ ack, entry, result }, null, 2), contentType: 'application/json' });
     expect(await clipboard(page)).toBe('clipboard untouched');
 
     await toolbarButton(page, 'history').click();
@@ -360,7 +360,7 @@ test.describe(`${framework} demo`, () => {
     await toolbarButton(page, 'dismiss').click();
     await expect(toolbar(page)).toHaveClass(/point-grab-toolbar-hidden/);
     await expect(toolbar(page)).toHaveCSS('pointer-events', 'none');
-    await holdGrab(page, profile.target(page));
+    await copyElement(page, profile.target(page));
     await expect(toolbar(page)).not.toHaveClass(/point-grab-toolbar-hidden/);
   });
 

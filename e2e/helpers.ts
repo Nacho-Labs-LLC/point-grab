@@ -1,4 +1,5 @@
 import { expect, type Page, type Locator } from '@playwright/test';
+import { reviewFill } from './review-test';
 
 export const SEL = {
   toolbar: '#__point-grab-toolbar__',
@@ -14,7 +15,7 @@ export async function activateInspector(page: Page): Promise<void> {
   await page.keyboard.down('b');
 }
 
-/** Release Ctrl+B — deactivates inspector in hold mode. */
+/** Release Ctrl+B. A comment-first capture stays active until explicitly ended. */
 export async function deactivateInspector(page: Page): Promise<void> {
   await page.keyboard.up('b');
   await page.keyboard.up('Control');
@@ -31,6 +32,11 @@ export async function captureElement(page: Page, target: Locator): Promise<Locat
   await expect(page.locator(SEL.overlay)).toBeVisible({ timeout: 5_000 });
   await target.click();
   await deactivateInspector(page);
+  const editor = page.getByRole('dialog', { name: 'Add comment', exact: true });
+  await expect(editor).toBeVisible();
+  await reviewFill(editor.getByRole('textbox'), 'Review this element');
+  await editor.getByRole('button', { name: 'Accept', exact: true }).click();
+  await page.getByRole('button', { name: /End Capture & Copy/ }).click();
   const toast = page.locator(SEL.toastVisible);
   await expect(toast).toBeVisible({ timeout: 8_000 });
   return toast;

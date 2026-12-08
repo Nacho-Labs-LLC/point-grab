@@ -14,6 +14,7 @@ it.each([false, true])('ordinary End preserves matching host classes and clears 
     document.querySelector<HTMLButtonElement>('[data-point-grab-btn="selection"]')!.click();
     if (live) showSelectFeedback(host.querySelector('button')!);
     const owned = [...document.querySelectorAll('.point-grab-select-flash, .point-grab-select-pill')].filter(node => !host.contains(node));
+    expect(owned).toHaveLength(live ? 2 : 0);
     document.querySelector<HTMLButtonElement>('[data-point-grab-btn="copyPrompt"]')!.click();
     await Promise.resolve();
     expect(api.isActive()).toBe(false);
