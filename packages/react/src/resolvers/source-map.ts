@@ -10,7 +10,7 @@
  */
 
 interface Original { filePath: string; line: number; column: number }
-type Segment = [genColumn: number, source: number, line: number, column: number];
+type Segment = [genColumn: number] | [genColumn: number, source: number, line: number, column: number];
 interface ParsedMap { sources: string[]; lines: Segment[][] }
 
 const maps = new Map<string, ParsedMap | null | Promise<void>>();
@@ -49,6 +49,8 @@ function decodeMappings(mappings: string): Segment[][] {
         value = 0; shift = 0;
       }
       genColumn += values[0] ?? 0;
+      // A generated-only segment ends the preceding mapping's range.
+      if (values.length === 1) segments.push([genColumn]);
       if (values.length >= 4) {
         source += values[1]; line += values[2]; column += values[3];
         segments.push([genColumn, source, line, column]);
@@ -70,16 +72,18 @@ async function load(url: string): Promise<void> {
     const ref = /\/\/[#@] sourceMappingURL=([^\s'"]+)\s*$/.exec(code.trimEnd())?.[1];
     if (!ref) { maps.set(url, null); return; }
     let json: string;
+    let mapUrl = url;
     if (ref.startsWith('data:')) {
       const comma = ref.indexOf(',');
       const meta = ref.slice(5, comma);
       const body = ref.slice(comma + 1);
       json = meta.includes(';base64') ? decodeBase64Utf8(body) : decodeURIComponent(body);
     } else {
-      json = await (await fetch(new URL(ref, url))).text();
+      mapUrl = new URL(ref, url).href;
+      json = await (await fetch(mapUrl)).text();
     }
     const raw = JSON.parse(json) as { sources?: string[]; sourceRoot?: string; mappings?: string };
-    const base = new URL(raw.sourceRoot ? `${raw.sourceRoot.replace(/\/?$/, '/')}` : '.', url);
+    const base = new URL(raw.sourceRoot ? `${raw.sourceRoot.replace(/\/?$/, '/')}` : '.', mapUrl);
     maps.set(url, {
       sources: (raw.sources ?? []).map((source) => {
         // Absolute filesystem paths (e.g. `/home/me/app/src/App.jsx` for served
@@ -116,7 +120,7 @@ export function lookupOriginal(url: string, line: number, column: number): Origi
   for (const segment of segments) {
     if (segment[0] <= column - 1) match = segment; else break;
   }
-  match ??= segments[0];
+  if (!match || match.length === 1) return null;
   const filePath = map.sources[match[1]];
   return filePath ? { filePath, line: match[2] + 1, column: match[3] + 1 } : null;
 }

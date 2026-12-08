@@ -7,6 +7,7 @@ const REVIEW_SUITES = [
   ...FRAMEWORKS.map(framework => ({ name: `framework-${framework}`, config: 'playwright.framework-matrix.config.ts', framework })),
   { name: 'page-capture', config: 'playwright.page-capture.config.ts' },
   { name: 'freeze', config: 'playwright.freeze.config.ts' },
+  { name: 'capture-session', config: 'playwright.capture-session.config.ts' },
   { name: 'solid-storefront', config: 'examples/solid/playwright.config.ts' },
 ];
 
@@ -16,4 +17,4 @@ function runnerOutputDir(suite, env = process.env) {
   if (suite.startsWith('framework-')) return resolve(root, 'test-results/framework-matrix', suite.slice('framework-'.length));
   return resolve(root, 'test-results', suite);
 }
-module.exports = { FRAMEWORKS, REVIEW_SUITES, runnerOutputDir };
+module.exports = { FRAMEWORKS, REVIEW_SUITES, runnerOutputDir, moduleRoot: root };

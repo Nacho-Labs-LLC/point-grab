@@ -14,11 +14,11 @@ import { McpStatusComponent } from './mcp-status';
         <app-mcp-status />
       </div>
       <ol>
-        <li><strong>Grab</strong> Hold <kbd>Ctrl+B</kbd>, hover a task card and click. Your clipboard gets its HTML plus the Angular component and its ancestors.</li>
-        <li><strong>Comment</strong> Toolbar <kbd>⋯</kbd> → Add Comment, click an element, write a note. Queue a few, then Confirm &amp; Copy.</li>
+        <li><strong>Grab</strong> Hold <kbd>Ctrl+B</kbd>, hover a task card and click. For a grab without a comment, use Actions → Copy Element. It copies its HTML plus the Angular component and its ancestors.</li>
+        <li><strong>Comment</strong> Select an element to open its comment editor automatically, then write a note. Accept copies the combined prompt and keeps capture active. Skip continues without adding a note; End Capture finishes.</li>
         <li><strong>Freeze</strong> Hover <em>3 online</em> in the header, hold <kbd>Ctrl+B</kbd> and press <kbd>F</kbd>. The popover and live pulse hold still. <kbd>Esc</kbd> resumes.</li>
         <li><strong>Screenshot</strong> <kbd>⋯</kbd> → Add screenshot, drag over part of the board, add a note and Send it to your AI.</li>
-        <li><strong>History</strong> The clock button lists every grab. Click one to copy it again.</li>
+        <li><strong>History</strong> The clock keeps up to 50 saved Element texts and acknowledged screenshot summaries, not images or comment batches. Re-copy uses saved text. Text forwarding is best-effort; image Send waits for acknowledgement and retains failed work. A timeout may follow persistence; retry can duplicate it.</li>
       </ol>
     </section>
   `,

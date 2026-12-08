@@ -12,7 +12,7 @@ const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.vtt'
 test('release homepage: real tracker request, seven native copy/setup paths, keyboard and narrow media',async()=>{
  assert.ok(trackerPath,'MATOMO_SCRIPT must point to downloaded actual matomo.js; never send QA pageviews');
  await mkdir(output,{recursive:true});
- const server=createServer(async(req,res)=>{try{let path=decodeURI(new URL(req.url,'http://localhost').pathname);if(path.endsWith('/'))path+='index.html';const file=resolve(dist,'.'+path);if(!file.startsWith(dist+'/'))throw Error();const body=await readFile(file);res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream'});res.end(body)}catch{res.writeHead(404);res.end('Not found')}});
+ const server=createServer(async(req,res)=>{try{let path=decodeURI(new URL(req.url,'http://localhost').pathname);if(!extname(path))path=path.replace(/\/$/,'')+'/index.html';const file=resolve(dist,'.'+path);if(!file.startsWith(dist+'/'))throw Error();const body=await readFile(file);res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream'});res.end(body)}catch{res.writeHead(404);res.end('Not found')}});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const origin=`http://127.0.0.1:${server.address().port}`;
  let browser;
@@ -40,23 +40,27 @@ test('release homepage: real tracker request, seven native copy/setup paths, key
  assert.equal(await page.locator('meta[name=robots]').count(),0);
  assert.ok(await page.locator('meta[name=description]').getAttribute('content'));
  for(const [key,name,,project] of frameworks){
-  await page.getByRole('tab',{name,exact:true}).click();
+  await page.getByRole('tab',{name:key==='vanilla'?'Vanilla JS':name,exact:true}).click();
+  const card=page.locator('.framework-install:visible');
+  const copy=card.locator('.install-copy-btn');
+  const demo=card.locator('.stackblitz-demo');
   const cmd='npm install @point-grab/core'+(key==='vanilla'?'':' @point-grab/'+key);
-  assert.equal(await page.locator('#command').textContent(),cmd);
-  assert.equal(await page.locator('#demo').getAttribute('href'),'https://stackblitz.com/edit/'+project);
-  assert.equal(await page.locator('#demo svg').count(),1);
-  assert.equal(await page.locator('#demo').getAttribute('target'),'_blank');
-  assert.match(await page.locator('#demo').getAttribute('rel'),/noopener/);
-  await page.getByRole('button',{name:'Copy '+name+' install command',exact:true}).click();
-  await page.waitForFunction(()=>document.querySelector('#status').textContent==='Install command copied.');
+  assert.equal(await copy.getAttribute('data-copy-text'),cmd);
+  assert.equal(await demo.getAttribute('href'),'https://stackblitz.com/edit/'+project);
+  assert.equal(await demo.locator('svg').count(),1);
+  assert.equal(await demo.getAttribute('target'),'_blank');
+  assert.match(await demo.getAttribute('rel'),/noopener/);
+  await copy.click();
+  await card.getByRole('status').filter({hasText:'Copied.'}).waitFor();
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),cmd);
-  const setup=await page.locator('#setup').getAttribute('href');
-  const doc=await context.newPage();await doc.goto(new URL(setup,origin).href);assert.equal(await doc.locator('#'+(key==='vanilla'?'vanilla-js':key)).count(),1);await doc.close();
+  const setup=await card.getByRole('link',{name:'Setup guide'}).getAttribute('href');
+  const doc=await context.newPage();await doc.goto(new URL(setup,origin).href);assert.equal(await doc.locator('#'+setup.split('#')[1]).count(),1);await doc.close();
  }
- await page.getByRole('tab',{name:'React',exact:true}).click();await page.keyboard.press('End');assert.equal(await page.locator(':focus').textContent(),'Vanilla');await page.keyboard.press('ArrowRight');assert.equal(await page.locator(':focus').textContent(),'React');await page.keyboard.press('ArrowLeft');assert.equal(await page.locator(':focus').textContent(),'Vanilla');await page.keyboard.press('Home');assert.equal(await page.locator(':focus').textContent(),'React');
- await page.keyboard.press('Tab');assert.equal(await page.locator(':focus').getAttribute('id'),'command');await page.keyboard.press('Tab');assert.equal(await page.locator(':focus').getAttribute('id'),'copy');
+ await page.getByRole('tab',{name:'React',exact:true}).click();await page.keyboard.press('End');assert.equal((await page.locator(':focus').textContent()).trim(),'Vanilla JS');await page.keyboard.press('ArrowRight');assert.equal((await page.locator(':focus').textContent()).trim(),'React');await page.keyboard.press('ArrowLeft');assert.equal((await page.locator(':focus').textContent()).trim(),'Vanilla JS');await page.keyboard.press('Home');assert.equal((await page.locator(':focus').textContent()).trim(),'React');
+ await page.keyboard.press('Tab');assert.equal(await page.locator(':focus').getAttribute('role'),'tabpanel');await page.keyboard.press('Tab');assert.match(await page.locator(':focus').getAttribute('class'),/install-copy-btn/);
  // Real denial and retry; native API is restored before successful recovery.
- await page.evaluate(()=>{window.savedClipboard=navigator.clipboard.writeText.bind(navigator.clipboard);navigator.clipboard.writeText=()=>Promise.reject(Error('denied'))});await page.keyboard.press('Enter');await page.waitForFunction(()=>document.querySelector('#copy').textContent==='Retry');assert.match(await page.locator('#status').textContent(),/copy manually/);await page.evaluate(()=>navigator.clipboard.writeText=window.savedClipboard);await page.locator('#copy').click();await page.waitForFunction(()=>document.querySelector('#copy').textContent==='Copied');
+ const card=page.locator('.framework-install:visible');const copy=card.locator('.install-copy-btn');
+ await page.evaluate(()=>{window.savedClipboard=navigator.clipboard.writeText.bind(navigator.clipboard);navigator.clipboard.writeText=()=>Promise.reject(Error('denied'))});await page.keyboard.press('Enter');await card.getByRole('status').filter({hasText:'copy manually'}).waitFor();assert.equal(await copy.locator('.check-icon').isVisible(),false);await page.evaluate(()=>navigator.clipboard.writeText=window.savedClipboard);await copy.click();await card.getByRole('status').filter({hasText:'Copied.'}).waitFor();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await copy.getAttribute('data-copy-text'));
  const video=page.locator('video');await video.evaluate(v=>v.play());await page.waitForFunction(()=>document.querySelector('video').currentTime>0.3);await video.evaluate(v=>v.pause());assert.ok(await video.evaluate(v=>v.controls&&v.playsInline&&v.duration>43&&v.duration<45));
  await page.waitForFunction(()=>document.querySelector('video').textTracks[0]?.cues?.length>0);assert.equal(await video.evaluate(v=>v.textTracks[0].mode),'showing');
  await page.screenshot({path:output+'/desktop.png',fullPage:true});

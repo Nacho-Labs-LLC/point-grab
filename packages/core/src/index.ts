@@ -2,6 +2,7 @@ export { init, createNoopApi } from './grab';
 export { filterFrameworkClasses, cleanFrameworkAttrs, extractElementDescription } from './utils';
 export type {
   PointGrabOptions,
+  ContextFormatOptions,
   PointGrabAPI,
   ElementContext,
   ComponentStackEntry,
@@ -15,6 +16,7 @@ export type {
   ToolbarState,
   PendingAction,
   Annotation,
+  CaptureSessionEventDetail,
   ScreenGrab,
   ScreenGrabSummary,
   ComponentResolver,

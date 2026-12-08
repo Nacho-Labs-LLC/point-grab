@@ -1,6 +1,7 @@
 import { Z_INDEX_OVERLAY, Z_INDEX_LABEL } from '../constants';
 
 const STYLE_ID = '__point-grab-feedback-styles__';
+const activeFeedback = new Set<() => void>();
 
 function injectStyles(): void {
   if (document.getElementById(STYLE_ID)) return;
@@ -57,7 +58,7 @@ function injectStyles(): void {
 
 const CHECK_SVG = `<svg viewBox="0 0 10 10" fill="none"><path d="M2 5.5l2 2 4-4" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-export function showSelectFeedback(element: Element): void {
+export function showSelectFeedback(element: Element, state?: 'added' | 'updated'): void {
   injectStyles();
 
   const rect = element.getBoundingClientRect();
@@ -71,10 +72,10 @@ export function showSelectFeedback(element: Element): void {
   flash.style.height = `${rect.height}px`;
   document.body.appendChild(flash);
 
-  // "Copied" pill above the element
+  // State acceptance is not a clipboard receipt; only settled copy callers use the check.
   const pill = document.createElement('div');
   pill.className = 'point-grab-select-pill';
-  pill.innerHTML = `${CHECK_SVG} Copied`;
+  pill.innerHTML = state ? (state === 'updated' ? 'Updated' : 'Added') : `${CHECK_SVG} Copied`;
   document.body.appendChild(pill);
 
   // Position pill centered above the element (or below if no room)
@@ -94,15 +95,26 @@ export function showSelectFeedback(element: Element): void {
 
   // Clean up after animations complete
   const cleanup = () => {
+    clearTimeout(timer);
+    pill.removeEventListener('animationend', cleanup);
     flash.remove();
     pill.remove();
+    activeFeedback.delete(cleanup);
   };
+  activeFeedback.add(cleanup);
   pill.addEventListener('animationend', cleanup);
 
   // Safety fallback
-  setTimeout(cleanup, 1200);
+  const timer = setTimeout(cleanup, 1200);
+}
+
+/** Clear only feedback created by this module; matching host classes are not ownership. */
+export function clearSelectFeedback(): void {
+  for (const cleanup of activeFeedback) cleanup();
 }
 
 export function disposeFeedbackStyles(): void {
+  // Remove only our live feedback, while its positioning stylesheet still exists.
+  clearSelectFeedback();
   document.getElementById(STYLE_ID)?.remove();
 }

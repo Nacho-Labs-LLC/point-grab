@@ -1,82 +1,181 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light">
-<title>Point Grab — Point at the detail</title>
-<meta name="description" content="Point at an element in your app and give your coding agent its HTML, available source context, and your comments.">
-<link rel="canonical" href="https://point-grab.com/">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<meta property="og:type" content="website"><meta property="og:url" content="https://point-grab.com/">
-<meta property="og:title" content="Point Grab — Point at the detail">
-<meta property="og:description" content="Point at an element in your app and give your coding agent its HTML, available source context, and your comments.">
-<meta property="og:image" content="https://point-grab.com/media/homepage-current/poster.jpg">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Point Grab — Point at the detail">
-<meta name="twitter:description" content="Point at an element in your app and give your coding agent its HTML, available source context, and your comments.">
-<meta name="twitter:image" content="https://point-grab.com/media/homepage-current/poster.jpg">
-<style is:global>
-:root{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#15253d;background:#f7f9fc;line-height:1.5;font-synthesis:none}*{box-sizing:border-box}body{margin:0}main{max-width:1008px;padding:64px 24px 26px;margin:auto}h1{font-size:clamp(36px,5vw,52px);line-height:1.05;letter-spacing:-.055em;font-weight:720;margin:0 0 16px}.intro{font-size:clamp(17px,2.3vw,21px);max-width:720px;margin:0;color:#52627a;line-height:1.55}a{color:#2457bd;text-underline-offset:4px}button{font:inherit;cursor:pointer}button:focus-visible,a:focus-visible,code:focus-visible{outline:3px solid #2563eb;outline-offset:4px}.film{margin:32px 0 27px}.poster{width:100%;aspect-ratio:16/9;background:#214fc1;color:#fff;border:0;border-radius:12px;text-align:left;padding:clamp(22px,5vw,58px);position:relative;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}.poster:focus-visible{outline-offset:5px}.poster-top{font-size:14px;color:#e0eaff;display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}.poster-title{font-size:clamp(24px,4.2vw,48px);line-height:1.16;letter-spacing:-.04em;font-weight:560;position:relative;align-self:flex-start;margin:24px 12px;padding:12px 18px}.poster-title:before,.poster-title:after{content:"";position:absolute;width:25px;height:25px;border-color:#94b9ff;border-style:solid}.poster-title:before{top:0;left:0;border-width:2px 0 0 2px}.poster-title:after{bottom:0;right:0;border-width:0 2px 2px 0}.poster-bottom{display:flex;align-items:center;gap:12px;font-size:15px}.play{width:40px;height:40px;display:grid;place-items:center;border:1px solid #a4c0ff;border-radius:50%;flex:none}.play svg{width:15px;height:15px;fill:currentColor;margin-left:2px}.poster:hover{background:#1c46ad}.film figcaption{font-size:12px;color:#52627a;margin:9px 2px 0}.install{background:#fff;border:1px solid #d8e0ed;border-radius:10px;overflow:hidden}.tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid #d8e0ed;gap:0;padding:4px 9px 0}.tabs button{position:relative;border:0;background:none;color:#52627a;font-size:14px;padding:13px 14px;min-height:46px}.tabs button[aria-selected=true]{color:#153f9d;font-weight:650}.tabs button[aria-selected=true]:after{content:"";height:3px;background:#2563eb;position:absolute;bottom:0;left:14px;right:14px;border-radius:2px}.tabs button:focus-visible{outline-offset:-4px;border-radius:4px}.panel{padding:22px 24px 18px}.command-row{display:flex;align-items:center;gap:20px;justify-content:space-between}.command{margin:0;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;color:#15253d}.copy{background:#eff4ff;color:#183f92;border:1px solid #c3d3f4;border-radius:6px;padding:8px 17px;min-height:42px;flex:none}.copy:hover{background:#e2ebff}.panel-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:20px;flex-wrap:wrap;font-size:13px}.panel-links{display:flex;gap:20px;flex-wrap:wrap}.status{margin:0;color:#52627a;min-height:20px;font-size:12px}.status:empty{display:none}footer{display:flex;justify-content:space-between;gap:18px;align-items:center;margin-top:24px;font-size:13px;color:#52627a}footer nav{display:flex;gap:22px}footer a{color:#52627a}footer p{margin:0;font-size:12px}dialog{border:1px solid #d8e0ed;border-radius:12px;width:min(670px,calc(100% - 32px));max-height:85dvh;padding:26px;color:#15253d;background:#fff}dialog::backdrop{background:rgb(15 30 55 / .55)}.dialog-head{display:flex;align-items:start;justify-content:space-between;gap:12px}h2{font-size:23px;line-height:1.2;margin:0 0 8px;letter-spacing:-.03em}.close{border:1px solid #d8e0ed;border-radius:6px;background:#f7f9fc;padding:7px 12px}.disclosure{color:#52627a;font-size:14px;margin:0 0 22px}.shots{margin:0;padding:0;list-style:none}.shots li{display:grid;grid-template-columns:72px 1fr;gap:12px;padding:15px 0;border-top:1px solid #e4e9f1;font-size:14px}.shots time{color:#52627a;font-size:13px}.shots strong{display:block;margin-bottom:4px}.shots p{margin:0;color:#52627a}.note{font-size:12px;color:#52627a;margin:20px 0 0}@media(max-width:600px){main{padding:34px 18px 24px}.film{margin-top:25px}.poster{aspect-ratio:auto;min-height:350px;padding:22px;gap:16px}.poster-top{font-size:12px;gap:3px}.poster-title{font-size:29px;margin:18px 0;padding:12px}.poster-bottom{font-size:13px;gap:9px}.play{width:34px;height:34px}.tabs{padding:3px 5px 0}.tabs button{padding:11px 12px;font-size:13px}.panel{padding:18px 16px}.command-row{align-items:flex-start;gap:10px}.command{font-size:12px}.copy{padding:7px 12px;font-size:13px}.panel-foot{gap:14px;margin-top:18px}.panel-links{gap:16px}footer{align-items:flex-start}footer p{max-width:160px}dialog{padding:20px}.shots li{grid-template-columns:60px 1fr}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
-video{width:100%;display:block;aspect-ratio:16/9;background:#121726;border-radius:12px}video:focus-visible{outline:3px solid #2563eb;outline-offset:4px}#demo{display:inline-flex;gap:8px;align-items:center;padding:9px 12px;background:#1374ef;border-radius:5px;color:white;text-decoration:none;font-weight:650;line-height:1.3}#demo:hover{background:#0759c6}#demo svg{width:21px;height:25px;flex:none}.panel-links{align-items:center;flex-wrap:wrap}#demo span{overflow-wrap:anywhere}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}</style>
-    <!-- Matomo Analytics: Point-grab site ID 5 -->
-    <script is:inline>
-      var _paq = window._paq = window._paq || [];
-      _paq.push(['trackPageView']);
-      _paq.push(['enableLinkTracking']);
-      (function () {
-        var u = 'https://analytics.therchrdsns.com/';
-        _paq.push(['setTrackerUrl', u + 'matomo.php']);
-        _paq.push(['setSiteId', '5']);
-        var d = document, g = d.createElement('script'), s = d.getElementsByTagName('script')[0];
-        g.async = true;
-        g.src = u + 'matomo.js';
-        s.parentNode.insertBefore(g, s);
-      })();
-    </script>
-    <!-- End Matomo Analytics -->
-</head>
-<body>
-    <noscript>
-      <p>
-        <img
-          src="https://analytics.therchrdsns.com/matomo.php?idsite=5&rec=1"
-          style="border:0"
-          alt=""
-        />
-      </p>
-    </noscript>
-<main>
-<header><h1>Point Grab</h1><p class="intro">Point at an element in your app and give your coding agent its HTML, available source context, and your comments.</p></header>
-<figure class="film">
-<video id="film" controls playsinline preload="metadata" poster="/media/homepage-current/poster.jpg" aria-label="Point Grab: Freeze the moment, hand over the context"><source src="/media/homepage-current/point-grab-draft.mp4" type="video/mp4"/><track kind="captions" src="/media/homepage-current/captions.vtt" srclang="en" label="English" default/></video>
-<figcaption>Real React app capture and local MCP retrieval. Coding conversation is staged. <a href="/media/homepage-current/transcript.txt">Read transcript</a>.</figcaption>
-</figure>
-<section class="install" aria-label="Install Point Grab">
-<div class="tabs" role="tablist" aria-label="Choose your framework"></div>
-<div class="panel" id="install-panel" role="tabpanel" aria-labelledby="tab-react">
-<div class="command-row"><pre class="command"><code id="command" tabindex="0">npm install @point-grab/core @point-grab/react</code></pre><button class="copy" id="copy" type="button" aria-label="Copy React install command">Copy</button></div>
-<div class="panel-foot"><div class="panel-links"><a id="demo" href="https://stackblitz.com/edit/vitejs-vite-9ky7kb7q" target="_blank" rel="noopener noreferrer">Try React on StackBlitz ↗</a><a id="setup" href="https://point-grab.com/docs/install/#react">React setup</a></div><p class="status" role="status" aria-live="polite" id="status"></p></div>
-</div>
-</section>
-<footer><p>Point at the detail.</p><nav aria-label="Project links"><a href="https://github.com/Nacho-Labs-LLC/point-grab">GitHub</a><a href="/docs/install/">Docs</a></nav></footer>
-</main>
+---
+import Base from "../layouts/Base.astro";
+import Section from "../components/Section.astro";
+import CopyButton from "../components/CopyButton.astro";
+import Badge from "../components/Badge.astro";
+import FrameworkIcon from "../components/FrameworkIcon.astro";
+import LiveDemo from "../components/LiveDemo.astro";
 
-<script is:inline>
-const repo='https://github.com/Nacho-Labs-LLC/point-grab';
-const frameworks=[
-{key:'react',name:'React',project:'vitejs-vite-9ky7kb7q'},
-{key:'vue',name:'Vue',project:'vitejs-vite-skxynnxa'},
-{key:'svelte',name:'Svelte',project:'vitejs-vite-f3qoc8pd'},
-{key:'angular',name:'Angular',project:'stackblitz-starters-n3xbrkzx'},
-{key:'solid',name:'Solid',project:'mlmxgvvc'},
-{key:'web-components',name:'Web Components',project:'e1dewxx1'},
-{key:'vanilla',name:'Vanilla',project:'6368ng8c'}];
-const list=document.querySelector('[role=tablist]'),panel=document.querySelector('#install-panel'),command=document.querySelector('#command'),copy=document.querySelector('#copy'),status=document.querySelector('#status'),demo=document.querySelector('#demo'),setup=document.querySelector('#setup');
-let active=0,version=0;
-frameworks.forEach((f,i)=>{const tab=document.createElement('button');tab.type='button';tab.id='tab-'+f.key;tab.textContent=f.name;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','install-panel');tab.addEventListener('click',()=>select(i));tab.addEventListener('keydown',e=>{let next=i;if(e.key==='ArrowRight')next=(i+1)%frameworks.length;else if(e.key==='ArrowLeft')next=(i+frameworks.length-1)%frameworks.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=frameworks.length-1;else return;e.preventDefault();select(next);list.children[next].focus()});list.append(tab)});
-function select(i){active=i;version++;const f=frameworks[i];[...list.children].forEach((tab,n)=>{tab.setAttribute('aria-selected',String(n===i));tab.tabIndex=n===i?0:-1});panel.setAttribute('aria-labelledby','tab-'+f.key);command.textContent='npm install @point-grab/core'+(f.key==='vanilla'?'':' @point-grab/'+f.key);copy.setAttribute('aria-label','Copy '+f.name+' install command');copy.textContent='Copy';copy.disabled=false;status.textContent='';demo.href='https://stackblitz.com/edit/'+f.project;demo.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M13 2 3 14h8l-1 8L21 9h-8z"/></svg><span>Try '+f.name+' on StackBlitz</span><span aria-hidden="true">↗</span>';setup.href='./docs/install/#'+(f.key==='vanilla'?'vanilla-js':f.key);setup.textContent=f.name+' setup'}
-function legacyCopy(text){const field=document.createElement('textarea');field.value=text;field.setAttribute('aria-label','Temporary copy field');field.style.cssText='position:fixed;top:0;left:-9999px';document.body.append(field);field.select();let ok=false;try{ok=document.execCommand('copy')}finally{field.remove();copy.focus()}if(!ok)throw Error('Copy denied')}
-copy.addEventListener('click',async()=>{const ticket=version;const text=command.textContent;copy.disabled=true;status.textContent='Copying…';try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text)}else{legacyCopy(text)}if(ticket===version){copy.textContent='Copied';status.textContent='Install command copied.'}}catch{if(ticket===version){copy.textContent='Retry';status.textContent='Copy blocked. Select the command and copy manually, or retry.'}}finally{if(ticket===version)copy.disabled=false}});
-select(0);
+// Saved, account-owned StackBlitz projects; examples/ remains the only app source.
+const DEMOS = {
+  angular: "https://stackblitz.com/edit/stackblitz-starters-n3xbrkzx",
+  react: "https://stackblitz.com/edit/vitejs-vite-9ky7kb7q",
+  vue: "https://stackblitz.com/edit/vitejs-vite-skxynnxa",
+  svelte: "https://stackblitz.com/edit/vitejs-vite-f3qoc8pd",
+  webComponents: "https://stackblitz.com/edit/e1dewxx1",
+  vanilla: "https://stackblitz.com/edit/6368ng8c",
+  solid: "https://stackblitz.com/edit/mlmxgvvc",
+} as const;
 
+const DEMO_SOURCES = {
+  angular: "https://github.com/Nacho-Labs-LLC/point-grab/tree/main/examples/angular",
+  react: "https://github.com/Nacho-Labs-LLC/point-grab/tree/main/examples/react",
+  vue: "https://github.com/Nacho-Labs-LLC/point-grab/tree/main/examples/vue",
+  svelte: "https://github.com/Nacho-Labs-LLC/point-grab/tree/main/examples/svelte",
+  webComponents: "https://github.com/Nacho-Labs-LLC/point-grab/tree/main/examples/web-components",
+  vanilla: "https://github.com/Nacho-Labs-LLC/point-grab/tree/main/examples/vanilla",
+  solid: "https://github.com/Nacho-Labs-LLC/point-grab/tree/main/examples/solid",
+} as const;
+
+const frameworks = [
+  { key: "react", name: "React", icon: "react", adapter: "react", docs: "react" },
+  { key: "angular", name: "Angular", icon: "angular", adapter: "angular", docs: "angular" },
+  { key: "vue", name: "Vue", icon: "vue", adapter: "vue", docs: "vue" },
+  { key: "svelte", name: "Svelte", icon: "svelte", adapter: "svelte", docs: "svelte" },
+  { key: "solid", name: "Solid", icon: null, adapter: "solid", docs: "build-plugins" },
+  { key: "webComponents", name: "Web Components", icon: "webcomponents", adapter: "web-components", docs: "web-components" },
+  { key: "vanilla", name: "Vanilla JS", icon: "html", adapter: null, docs: "vanilla-js" },
+] as const;
+---
+
+<Base title="point-grab — Point at any element. Grab its full context.">
+
+  <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+       HERO
+       â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+  <section class="relative overflow-hidden px-6 pb-24 pt-24 sm:pt-32 lg:pt-40">
+    <!-- Radial glow -->
+    <div
+      class="pointer-events-none absolute inset-0 -top-40 mx-auto max-w-4xl opacity-25"
+      style="background: radial-gradient(ellipse at 50% 0%, var(--color-point-grab-blue) 0%, transparent 70%);"
+    ></div>
+
+    <div class="relative mx-auto max-w-[var(--width-content)]">
+      <div class="mx-auto flex max-w-3xl flex-col items-center text-center">
+        <Badge variant="blue" size="md" class="mb-6">
+          Platform-agnostic element inspector
+        </Badge>
+
+        <h1 class="bg-gradient-to-r from-point-grab-blue via-[#a78bfa] to-point-grab-blue bg-clip-text text-4xl font-extrabold tracking-tight text-transparent sm:text-5xl lg:text-6xl">
+          Point. Grab. Ship.
+        </h1>
+
+        <p class="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-text-muted sm:text-xl">
+          Your AI agent can't see your screen. Point at the element, grab its full context — HTML, component name, source file, line number — and hand it over. Works with every framework.
+        </p>
+
+        <div class="mt-10 flex flex-col items-center gap-4 sm:flex-row">
+          <CopyButton
+            text="npm install @point-grab/core"
+            label="npm install @point-grab/core"
+            class="shadow-[var(--shadow-glow-blue)] hover:shadow-[var(--shadow-glow-blue-strong)] border-point-grab-blue/50 hover:border-point-grab-blue"
+          />
+          <a
+            href="https://github.com/Nacho-Labs-LLC/point-grab"
+            class="inline-flex items-center gap-2 rounded-xl border border-border px-5 py-3 text-sm text-text-muted transition-all hover:border-border-bright hover:text-text-heading"
+          >
+            View on GitHub
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7" />
+            </svg>
+          </a>
+        </div>
+      </div>
+
+      <!-- Live interactive demo -->
+      <div class="mx-auto mt-16">
+        <LiveDemo />
+      </div>
+      <!-- Retained PR98 film; the interactive demo above remains the primary surface. -->
+      <figure class="film mx-auto mt-10 max-w-4xl">
+        <video id="film" class="block aspect-video w-full rounded-xl bg-bg-raised" controls playsinline preload="metadata" poster="/media/homepage-current/poster.jpg" aria-label="Point Grab: Freeze the moment, hand over the context">
+          <source src="/media/homepage-current/point-grab-draft.mp4" type="video/mp4" />
+          <track kind="captions" src="/media/homepage-current/captions.vtt" srclang="en" label="English" default />
+        </video>
+        <figcaption class="mt-3 text-sm text-text-muted">
+          Real React app capture and local MCP retrieval. Coding conversation is staged.
+          <a href="/media/homepage-current/transcript.txt" class="underline">Read transcript</a>.
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <Section id="frameworks" background="raised">
+    <div class="mx-auto max-w-5xl">
+      <h2 class="text-3xl font-bold md:text-4xl">Use it in your project.</h2>
+      <p class="mt-3 text-text-muted">Choose your framework. Install the package or try the demo.</p>
+      <div class="mt-8 overflow-hidden rounded-xl border border-border bg-bg" id="framework-installer">
+        <div class="flex flex-wrap gap-1 border-b border-border bg-bg-muted p-2" role="tablist" aria-label="Choose your framework">
+          {frameworks.map((framework, index) => (
+            <button type="button" role="tab" id={`tab-${framework.key}`} aria-controls={`panel-${framework.key}`} aria-selected={index === 0 ? "true" : "false"} tabindex={index === 0 ? 0 : -1} class="framework-tab inline-flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors">
+              {framework.icon && <FrameworkIcon name={framework.icon} size={18} />}
+              {framework.name}
+            </button>
+          ))}
+        </div>
+        {frameworks.map((framework) => {
+          const command = `npm install @point-grab/core${framework.adapter ? ` @point-grab/${framework.adapter}` : ""}`;
+          return (
+            <div role="tabpanel" id={`panel-${framework.key}`} aria-labelledby={`tab-${framework.key}`} tabindex="0" class="framework-install min-w-0 p-5 sm:p-6">
+              <h3 class="mb-5 flex items-center gap-3 text-lg font-semibold text-text-heading">
+                {framework.icon ? <FrameworkIcon name={framework.icon} size={28} /> : <span aria-hidden="true" class="flex h-7 w-7 items-center justify-center rounded bg-point-grab-blue/10 font-bold text-point-grab-blue">S</span>}
+                {framework.name}
+              </h3>
+              <CopyButton text={command} label={command} class="framework-command w-full text-left" />
+              <a href={DEMOS[framework.key]} target="_blank" rel="noopener noreferrer" aria-label={`${framework.name} demo on StackBlitz`} class="stackblitz-demo mt-4 inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-point-grab-blue px-4 py-4 text-base font-semibold text-white transition-all hover:bg-point-grab-blue-bright hover:shadow-[var(--shadow-glow-blue)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-point-grab-blue">
+                <svg aria-hidden="true" class="h-6 w-6 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 3 14h8l-1 8L21 9h-8l1-7L13 2Z" /></svg>
+                Try it on StackBlitz <span aria-hidden="true">↗</span>
+              </a>
+              <div class="mt-3 flex flex-wrap gap-x-6 text-sm">
+                <a href={`/docs/install#${framework.docs}`} class="inline-flex min-h-11 items-center text-text-muted hover:text-text-heading">Setup guide →</a>
+                <a href={DEMO_SOURCES[framework.key]} target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center text-text-muted hover:text-text-heading">Demo source</a>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <p class="mt-6 text-sm text-text-muted">Using an AI coding agent? <a href="/docs/mcp" class="text-point-grab-blue hover:underline">Connect the MCP server →</a></p>
+    </div>
+  </Section>
+  <noscript><style>#framework-installer [role="tablist"] { display: none; }</style></noscript>
+</Base>
+<style>
+  .framework-install :global(.framework-command) { min-height: 72px; }
+  .framework-install :global(.framework-command > span:nth-child(2)) { min-width: 0; overflow-wrap: anywhere; }
+  .framework-install :global(.framework-command > span:last-child) { flex-shrink: 0; margin-left: auto; }
+</style>
+
+<script>
+  const installer = document.getElementById('framework-installer');
+  const tabs = Array.from(installer?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []);
+  const panels = Array.from(installer?.querySelectorAll<HTMLElement>('[role="tabpanel"]') ?? []);
+  function selectTab(tab: HTMLButtonElement) {
+    tabs.forEach((item) => {
+      const selected = item === tab;
+      item.setAttribute('aria-selected', String(selected));
+      item.tabIndex = selected ? 0 : -1;
+    });
+    panels.forEach((panel) => { panel.hidden = panel.id !== tab.getAttribute('aria-controls'); });
+  }
+  if (tabs[0]) selectTab(tabs[0]);
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => selectTab(tab));
+    tab.addEventListener('keydown', (event) => {
+      let next: number;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      selectTab(tabs[next]);
+      tabs[next].focus();
+    });
+  });
 </script>
-</body></html>
+<style>
+  .framework-tab { color: var(--color-text-muted); }
+  .framework-tab:hover { color: var(--color-text-heading); background: var(--color-bg-raised); }
+  .framework-tab[aria-selected="true"] { color: var(--color-point-grab-blue); background: var(--color-bg); box-shadow: inset 0 0 0 1px var(--color-border-bright); }
+  .framework-tab:focus-visible { outline: 2px solid var(--color-point-grab-blue); outline-offset: 2px; }
+</style>

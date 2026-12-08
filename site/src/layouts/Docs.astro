@@ -1,0 +1,45 @@
+---
+import Base from './Base.astro';
+interface Props { title: string; description: string; }
+const links = [ ['install', 'Installation'], ['features', 'Features'], ['mcp', 'MCP'], ['api', 'API Reference'] ];
+---
+<Base {...Astro.props}>
+  <div class="docs-shell">
+    <nav aria-label="Documentation" class="mx-auto flex max-w-3xl flex-wrap gap-2 px-6 pt-8">
+      {links.map(([slug, label]) => <a href={`/docs/${slug}`} aria-current={Astro.url.pathname.replace(/\/$/, '').endsWith(`/${slug}`) ? 'page' : undefined} class="docs-route inline-flex min-h-11 items-center rounded-lg border border-border px-4 py-2 text-sm text-text-muted hover:text-text-heading">{label}</a>)}
+    </nav>
+    <slot />
+  </div>
+</Base>
+<style>
+  .docs-shell :global(section) { padding-top: 2rem; padding-bottom: 2rem; background: transparent; }
+  .docs-shell :global(section > div) { min-width: 0; }
+  .docs-shell :global(h1) { letter-spacing: -.035em; }
+  .docs-shell :global([id]) { scroll-margin-top: 6rem; }
+  .docs-shell :global(details) { border: 1px solid var(--color-border); border-radius: .75rem; background: var(--color-bg-raised); }
+  .docs-shell :global(summary) { cursor: pointer; padding: 1.25rem; font-weight: 600; color: var(--color-text-heading); }
+  .docs-shell :global(summary h2), .docs-shell :global(summary h3) { display: inline; font-size: 1rem; }
+  .docs-shell :global(.reference-body) { padding: 0 1.25rem 1.25rem; min-width: 0; }
+  .docs-shell :global(.docs-route[aria-current="page"]) { color: var(--color-point-grab-blue); border-color: var(--color-point-grab-blue); background: var(--color-bg-raised); }
+  .docs-shell :global(pre) { max-width: 100%; }
+  .docs-shell :global(p), .docs-shell :global(td), .docs-shell :global(li) { overflow-wrap: anywhere; }
+</style>
+<script>
+  function revealReference() {
+    let target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (!target) return;
+    const section = target.closest('section');
+    section?.querySelector('details')?.setAttribute('open', '');
+    let parent: HTMLElement | null = target;
+    while (parent) { if (parent instanceof HTMLDetailsElement) parent.open = true; parent = parent.parentElement; }
+    requestAnimationFrame(() => target?.scrollIntoView());
+  }
+  revealReference();
+  window.addEventListener('hashchange', revealReference);
+  document.addEventListener('click', event => {
+    const anchor = (event.target as Element | null)?.closest('a[href]');
+    if (!(anchor instanceof HTMLAnchorElement)) return;
+    const url = new URL(anchor.href);
+    if (url.origin === location.origin && url.pathname === location.pathname && url.hash === location.hash) revealReference();
+  });
+</script>

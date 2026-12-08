@@ -1,26 +1,12 @@
-# MCP Server
+# MCP server
 
-The `@point-grab/mcp-server` package exposes point-grab's capture history to AI coding agents via the [Model Context Protocol](https://modelcontextprotocol.io/).
+Connect an MCP client to browser captures through `@point-grab/mcp-server`: the client launches a **stdio** server, and the browser sends HTTP payloads to its local receiver. Clipboard use does not need this server.
 
-## What is MCP?
-
-MCP (Model Context Protocol) is a standard for connecting AI agents to external tools and data sources. An MCP server exposes "tools" that agents can call. The `@point-grab/mcp-server` exposes tools that let an agent query element captures from your running web app.
-
-The flow: you inspect an element in the browser, point-grab's webhook plugin POSTs the capture to the MCP server, and your AI agent queries the MCP server to get the context it needs to make changes.
+This guide describes the **current checkout**. npm/npx resolve published packages; saved demos use **0.2.0**, not automatically these working-tree changes. Pair compatible browser/server builds for image Send. Setup snippets below are client configuration, not a claim that a particular installed client was tested here.
 
 ## Setup
 
-### Install
-
-```bash
-npm install -g @point-grab/mcp-server
-```
-
-Or use `npx` without installing:
-
-```bash
-npx @point-grab/mcp-server
-```
+Prerequisites: Node.js **22.23.4 or newer** for this repository, an installed MCP-capable client, and Point Grab running in your browser app with `mcpWebhook: true` (default). Choose **one** client setup. It starts both stdio and the receiver; do not also start a competing standalone listener on port 3456.
 
 ### Claude Code
 
@@ -30,7 +16,7 @@ claude mcp add point-grab -- npx @point-grab/mcp-server
 
 ### Cursor
 
-Add to `.cursor/mcp.json`:
+Add this JSON to `.cursor/mcp.json`:
 
 ```json
 {
@@ -45,309 +31,151 @@ Add to `.cursor/mcp.json`:
 
 ### Windsurf
 
-Add to your Windsurf MCP configuration:
+Use the same `mcpServers` entry in your client's MCP configuration. Check its current configuration location; no second server process is required just because another editor is open.
 
-```json
-{
-  "mcpServers": {
-    "point-grab": {
-      "command": "npx",
-      "args": ["@point-grab/mcp-server"]
-    }
-  }
-}
-```
+### Install
 
-### Browser Side
+The npx configurations above do not require a separate global install. If you need a pinned local build instead, configure the client's command to run that build's `dist/index.js` with Node rather than assuming npx runs this checkout.
 
-By default, `point-grab` auto-registers an MCP webhook plugin that POSTs captures to `http://localhost:3456/inspect`. No additional browser configuration is needed.
+### Browser side
 
-The built-in webhook only sends `html`, `componentName`, `filePath`, `line`, `column`, `selector`, `cssClasses`, `snippet`, and `componentStack`. The MCP server requires `html` and `componentName`, so captures without a resolved component name are copied locally but are not persisted to MCP history.
+The built-in plugin posts to fixed **`http://localhost:3456/inspect`**. Localhost means the **browser viewer's machine**, not a hosted preview, container or remote development host. Server environment variables do not change this URL.
 
-If you disabled the auto-webhook (`mcpWebhook: false`), you can turn it off entirely:
+To opt out at initialization:
 
 ```typescript
 import { init } from '@point-grab/core';
 
-// Default behavior -- webhook is auto-registered
-const inspector = init();
-
-// Or explicitly disable it
 const inspector = init({ mcpWebhook: false });
+// On integration teardown: inspector.dispose();
 ```
 
-If you need a different webhook URL or want to include extra fields such as `framework` or `computedStyles`, register a custom plugin.
+For an already initialized core instance, `unregisterPlugin('mcp-webhook')` removes the transport. Merely setting `mcpWebhook: false` later with `setOptions` does not unregister it. Another endpoint requires a custom plugin; see [plugin guide](plugins.md#reference-implementation-built-in-mcp-webhook-plugin).
 
-## Available Tools
+## Typical workflow
+
+1. Start your app in development mode and enable the MCP server in your client.
+2. Hold Ctrl+B in the browser, hover a target and click. Enter an instruction and Accept; Skip discards only the draft. Continue selecting targets without holding the shortcut.
+3. End Capture & Copy. If clipboard access fails, allow it on HTTPS or localhost and retry End; reviewed notes remain available.
+4. Ask the agent to call `point_grab_recent`. Inspect the returned row to verify receipt. A clipboard success toast is **not** proof of server persistence or client retrieval.
+
+Pick and incremental Accept/edit/delete do not forward text. Successful Finish forwards one item per surviving note; explicit Copy Element/HTML also forward, not Styles or history re-copy. Text delivery is best-effort: HTTP/network failure does not undo a successful copy, and there is no automatic remote retry.
+
+Images are separate: Actions → Add screenshot → drag → review/Retake → optional comment → Send image + comment. Send waits for an image-capable acknowledgement; failure retains preview/comment. A timeout can follow persistence, so check history before retrying to avoid duplicates. No image clipboard or exactly-once delivery is promised.
+
+## Available tools
+
+Call these through your MCP client, not as HTTP endpoints:
+
+| Tool | Arguments | Result |
+|---|---|---|
+| `point_grab_search` | optional `query`, `componentName`, `filePath`, `framework`, `limit` (default 10) | `{ total, results }`, newest first; total counts returned rows after limit |
+| `point_grab_recent` | optional `limit` (default 5) | same shape as search |
+| `point_grab_get` | required string `id` | one formatted entry; missing ID is a tool error |
+| `point_grab_stats` | none | totals, distinct components/files, history capacity, framework breakdown, recent activity |
+| `point_grab_frameworks` | none | `{ totalGrabs, frameworks }`; absent framework counts as `unknown` |
 
 ### `point_grab_search`
 
-Search capture history by text, component name, file path, or framework when your sender includes it.
-
-**Parameters:**
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `query` | `string` | no | Search term (matches against HTML, component name, file path, selector, and `framework` when present) |
-| `componentName` | `string` | no | Filter by component name (partial match) |
-| `filePath` | `string` | no | Filter by file path (partial match) |
-| `framework` | `string` | no | Filter by framework (exact match) when stored entries include a `framework` value |
-| `limit` | `number` | no | Max results to return (default: 10) |
-
-**Example request:**
-
-```json
-{
-  "tool": "point_grab_search",
-  "arguments": {
-    "query": "UserCard",
-    "limit": 5
-  }
-}
-```
-
-**Example response:**
-
-```json
-{
-  "total": 1,
-  "results": [
-    {
-      "id": "1714200000000-abc123",
-      "timestamp": "2025-04-27T12:00:00.000Z",
-      "snippet": "<div class=\"user-card\">\n  <h3>Jane Doe</h3>\n</div>\nin UserCard at src/components/UserCard.tsx:18",
-      "context": {
-        "componentName": "UserCard",
-        "filePath": "src/components/UserCard.tsx",
-        "line": 18,
-        "column": null,
-        "selector": "div.user-card",
-        "cssClasses": ["user-card"],
-        "html": "<div class=\"user-card\">\n  <h3>Jane Doe</h3>\n</div>",
-        "componentStack": [
-          { "name": "UserCard", "filePath": "src/components/UserCard.tsx", "line": 18, "column": null },
-          { "name": "Dashboard", "filePath": "src/pages/Dashboard.tsx", "line": 42, "column": null },
-          { "name": "App", "filePath": "src/App.tsx", "line": 7, "column": null }
-        ],
-        "framework": null
-      }
-    }
-  ]
-}
-```
+Query matches HTML, screenshot comment, component name, file path, selector, framework and sender-defined session ID, case-insensitively. It does not search all arbitrary text fields or the saved snippet. Component/file filters are case-insensitive partial matches; framework is a case-insensitive exact match. `sessionId` is not a separate search argument. The built-in text sender omits framework and session ID, so these filters need custom sender metadata.
 
 ### `point_grab_recent`
 
-Get the N most recent captures.
-
-**Parameters:**
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `limit` | `number` | no | Number of recent captures to return (default: 5) |
-
-**Example request:**
-
-```json
-{
-  "tool": "point_grab_recent",
-  "arguments": {
-    "limit": 3
-  }
-}
-```
-
-Returns the same response shape as `point_grab_search`.
+For example, ask your client to invoke `point_grab_recent` with arguments `{"limit": 3}`. The JSON payload is encoded in MCP `content[0].text`, with resource links also in `content`. It is not a bare HTTP JSON response.
 
 ### `point_grab_get`
 
-Get a specific capture by ID.
-
-**Parameters:**
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `id` | `string` | **yes** | The capture entry ID (e.g., `"1714200000000-abc123"`) |
-
-Returns a single entry object (same shape as entries in `point_grab_search` results). Throws an error if the ID is not found.
+Use an actual returned ID. Text contains the formatted entry, with ISO timestamp and nullable source fields. For screenshots, base64 is omitted from text metadata and an additional `image/png` image content block carries the stored PNG.
 
 ### `point_grab_stats`
 
-Get summary statistics about the capture history.
-
-**Parameters:** None.
-
-**Example response:**
-
-```json
-{
-  "totalGrabs": 47,
-  "uniqueComponents": 12,
-  "uniqueFiles": 8,
-  "maxEntries": 50,
-  "frameworks": {
-    "react": 38,
-    "angular": 9
-  },
-  "recentActivity": {
-    "last24Hours": 15,
-    "last7Days": 47
-  },
-  "mostRecentGrab": "2025-04-27T12:00:00.000Z"
-}
-```
+Counts refer to retained server history, not lifetime usage or the separate browser history. The default retention is 50 entries.
 
 ### `point_grab_frameworks`
 
-Get capture counts grouped by detected framework values present in stored history.
+Framework is sender-supplied, not auto-detected by the server. The default text webhook leaves it null, which appears as `unknown` in breakdowns.
 
-**Parameters:** None.
-
-**Example response:**
-
-```json
-{
-  "totalGrabs": 47,
-  "frameworks": {
-    "react": 38,
-    "angular": 9
-  }
-}
-```
+Clients can also browse `pointgrab://captures`, latest/by-ID capture resources and sender-defined session resources. Capture resource reads include an image/png blob for screenshots. Client image rendering and installed stdio packaging require their own end-to-end verification.
 
 ## Configuration
 
-### Environment Variables
+### Environment variables
 
-| Variable | Default | Description |
+| Variable | Default | Meaning |
 |---|---|---|
-| `POINT_GRAB_PORT` | `3456` | HTTP port for the webhook listener |
-| `POINT_GRAB_HISTORY_PATH` | `~/.point-grab/history.json` | File path for persistent history |
+| `POINT_GRAB_HOST` | `127.0.0.1` | Bind address; keep loopback unless deliberately authorizing wider access |
+| `POINT_GRAB_PORT` | `3456` | HTTP receiver port, not the browser destination |
+| `POINT_GRAB_HISTORY_PATH` | `~/.point-grab/history.json` | Server's persistent JSON file |
+| `POINT_GRAB_ALLOWED_ORIGINS` | empty | Additional exact trusted Origins, comma-separated |
 
-### Example with Custom Configuration
+### Example with custom configuration
 
-```bash
-POINT_GRAB_PORT=4000 \
-POINT_GRAB_HISTORY_PATH=/tmp/point-grab-history.json \
-npx @point-grab/mcp-server
-```
-
-Or in your MCP config:
+A client configuration excerpt (merge into the server entry above):
 
 ```json
 {
-  "mcpServers": {
-    "point-grab": {
-      "command": "npx",
-      "args": ["@point-grab/mcp-server"],
-      "env": {
-        "POINT_GRAB_PORT": "4000",
-        "POINT_GRAB_HISTORY_PATH": "/Users/you/.point-grab/history.json"
-      }
-    }
+  "env": {
+    "POINT_GRAB_HOST": "127.0.0.1",
+    "POINT_GRAB_PORT": "3456",
+    "POINT_GRAB_ALLOWED_ORIGINS": "https://your-trusted-preview.example"
   }
 }
 ```
 
-## How the Pipeline Works
+Replace the illustrative Origin with the exact trusted preview Origin, including its port if present. Changing server port alone breaks default browser pairing. For another destination, disable the built-in webhook and register a real text/image transport, not a fake acknowledgement.
 
-```
- Browser                     MCP Server                    AI Agent
- -------                     ----------                    --------
+## How the pipeline works
 
- 1. User holds Ctrl+B,
-    hovers, clicks element
-         |
- 2. point-grab copies snippet
-    to clipboard
-         |
- 3. MCP webhook plugin
-    fires onCopySuccess:
-    POST /inspect ----------> 4. Validate payload
-    (HTTP, port 3456)            (requires html + componentName)
-                                 |
-                             5. Serialize write to
-                                ~/.point-grab/history.json
-                                 |
-                             6. Return 200 OK
-                                                    7. Agent calls
-                                                       point_grab_recent
-                                                           |
-                                              8. MCP server <---- stdio
-                                                 reads history
-                                                 from disk
-                                                       |
-                                              9. Returns captures
-                                                 to agent via MCP
-                                                       |
-                                             10. Agent uses context
-                                                 to find and edit
-                                                 the right code
+```text
+Browser -> clipboard success -> best-effort text POST -> server persistence
+                                                        |
+AI client <-------------- stdio tools/resources ---------+
+
+Screenshot Send -> awaited image POST acknowledgement -> local text summary
 ```
 
-### Webhook Endpoint
+### Webhook endpoint
 
-The MCP server listens on two paths (for backward compatibility):
+`POST /inspect` and legacy alias `POST /grab` accept JSON. **Only nonempty `html` is required for text**; missing component/source metadata normalizes to null. This valid request is illustrative, not a recorded capture:
 
-```
-POST http://{host}:{port}/inspect
-POST http://{host}:{port}/grab
-Content-Type: application/json
-
+```json
 {
-  "html": "<div>...</div>",           // required
-  "componentName": "UserCard",        // required
-  "filePath": "src/UserCard.tsx",     // optional
-  "line": 18,                         // optional
-  "column": null,                     // optional
-  "componentStack": [...],            // optional
-  "selector": "div.user-card",       // optional
-  "cssClasses": ["user-card"],       // optional
-  "framework": "react",              // optional, custom sender only
-  "snippet": "...",                   // optional
-  "computedStyles": {}               // optional, custom sender only
+  "html": "<button class=\"save\">Save</button>",
+  "componentName": null,
+  "filePath": null,
+  "line": null,
+  "column": null,
+  "componentStack": [],
+  "selector": "button.save",
+  "cssClasses": ["save"],
+  "snippet": "target: button.save"
 }
 ```
 
-**Responses:**
+The built-in text webhook sends those fields, including raw HTML/ancestry plus formatted snippet. Custom senders can supply `framework`, `sessionId` and `computedStyles`; do not claim these are always sent by core.
 
 | Status | Meaning |
 |---|---|
-| `200 OK` | Capture stored successfully |
-| `400 Bad Request` | Missing required fields (`html`, `componentName`) |
-| `413 Payload Too Large` | Body exceeds 512 KB |
-| `500 Internal Server Error` | Server error |
+| `200` | `{ "success": true, "id": "..." }`; image success additionally has `imageAccepted: true` |
+| `400` | Missing nonempty HTML or invalid screenshot metadata/data |
+| `403` | Capture Origin is disallowed |
+| `413` | HTTP body exceeds 4 MiB |
+| `500` | Other processing errors (including malformed JSON in the current implementation) |
 
-### Persistent History
+`GET /health` reports `imageSupport: true`; it is not proof that a subsequent POST is permitted. Screenshot limits: PNG up to 2 MiB decoded, 8192 per dimension, 16,777,216 pixels and 10,000 UTF-16 comment units. The default image plugin has a 15-second timeout. See [full image payload/acknowledgement contract](screen-grab.md#transport-and-local-access-policy).
 
-History is stored as a JSON file at `~/.point-grab/history.json` (or `POINT_GRAB_HISTORY_PATH`). Structure:
+### Persistent history
 
-```typescript
-interface GrabHistory {
-  entries: GrabEntry[];
-  maxEntries: number;  // default: 50
-}
-```
-
-The server creates the directory and file on first startup. Writes are serialized to prevent concurrent data loss (each write reads fresh from disk, prepends the new entry, truncates to `maxEntries`, and writes atomically).
+The server creates its history directory/file at startup. Default shape is `{ entries: [], maxEntries: 50 }`. Writes are queued **within one store instance** and use direct `writeFile`, not atomic rename or cross-process locking. Reads are cached. Do not run multiple writers against one file or assume another process's edits appear immediately. A write failure may leave later queued writes failing until restart; preserve the file and inspect logs rather than treating the queue as guaranteed recovery. Browser Clear History does not delete these records.
 
 ### CORS
 
-The webhook endpoint includes CORS headers (`Access-Control-Allow-Origin: *`) so the browser-side webhook plugin can POST from any origin. Preflight `OPTIONS` requests return `204`.
+Allowed capture Origins include absent Origin, localhost/loopback, `.localhost`, `.local`, `.test`, `.internal` and private IPv4 ranges. Additional exact Origins need `POINT_GRAB_ALLOWED_ORIGINS`. Allowed responses reflect Origin (or `*` without one); OPTIONS returns 204 even when a later POST is rejected. These hostname-based checks are **not authentication or DNS ownership verification**. Non-browser callers can omit/spoof Origin. Do not expose the receiver to untrusted networks; captures enter agent context and may contain sensitive data. Browser local-network and mixed-content restrictions still apply.
 
-### Port Conflicts
+### Port conflicts
 
-If the configured port is already in use, the MCP server logs a warning but continues running. MCP tools still work (they read from the history file on disk), but new captures from the browser won't be received until the port conflict is resolved.
+If the port is occupied, the server warns and continues stdio tools/resources without its receiver. It can show old history while receiving no new captures. Inspect the existing listener; do not start more copies. Changing the server port requires changing the browser transport too. For missing images, verify a compatible image-capable server and exact trusted Origin; for uncertain Send timeout, inspect history before retrying.
 
-## Typical Workflow
+## What is MCP?
 
-1. Start your web app in development mode
-2. The MCP server starts automatically with your AI agent (Claude Code, Cursor, etc.)
-3. Hold `Ctrl+B` in your browser
-4. Hover over the element you want to modify
-5. Click to capture -- it's copied to clipboard and sent to the MCP server
-6. Switch to your AI agent and ask it to modify the captured element
-7. The agent calls `point_grab_recent` to get the capture context
-8. The agent now knows the component name, source file, line number, HTML structure, and ancestor chain
-
-No copy-pasting file paths. No describing the element in words. Point, click, and talk to your agent.
+MCP is the client-to-server tool/resource protocol. Point Grab uses stdio for that connection and HTTP only for browser-to-server delivery. Neither an HTTP health response nor a clipboard toast establishes a working MCP client connection.

@@ -19,7 +19,7 @@ export interface ToolbarCallbacks {
 export interface ToolbarRenderer {
   show(): void;
   hide(): void;
-  update(state: PointGrabState, annotationCount?: number): void;
+  update(state: PointGrabState, annotationCount?: number, captureActive?: boolean, pending?: boolean): void;
   isToolbarElement(el: Element): boolean;
   dispose(): void;
 }
@@ -68,6 +68,7 @@ export function createToolbarRenderer(callbacks: ToolbarCallbacks): ToolbarRende
         justify-content: center;
         width: 32px;
         height: 32px;
+        flex-shrink: 0;
         border: none;
         border-radius: 8px;
         background: transparent;
@@ -141,6 +142,38 @@ export function createToolbarRenderer(callbacks: ToolbarCallbacks): ToolbarRende
         line-height: 14px;
         text-align: center;
         pointer-events: none;
+      }
+      @media (max-width: 600px) {
+        #${TOOLBAR_ID} {
+          width: calc(100vw - 24px);
+          justify-content: center;
+        }
+        #${TOOLBAR_ID} .point-grab-toolbar-left {
+          flex-shrink: 0;
+          overflow: visible;
+        }
+        #${TOOLBAR_ID} button {
+          width: 24px;
+        }
+        #${TOOLBAR_ID} button.point-grab-copy-prompt-btn {
+          padding: 0 6px;
+          gap: 4px;
+        }
+        /* Keep the count in flow: an overlaid badge can cover wrapped End text. */
+        #${TOOLBAR_ID} .point-grab-copy-prompt-btn .point-grab-badge {
+          position: static;
+          flex-shrink: 0;
+        }
+        #${TOOLBAR_ID} button.point-grab-copy-prompt-btn > svg {
+          display: none;
+        }
+        #${TOOLBAR_ID} .point-grab-copy-prompt-label {
+          max-width: 100px;
+          font-size: 11px;
+          white-space: normal;
+          line-height: 14px;
+          text-align: center;
+        }
       }
     `;
     document.head.appendChild(style);
@@ -226,12 +259,12 @@ export function createToolbarRenderer(callbacks: ToolbarCallbacks): ToolbarRende
       }
     },
 
-    update(state: PointGrabState, annotationCount?: number): void {
+    update(state: PointGrabState, annotationCount?: number, captureActive = false, pending = false): void {
       if (!container) return;
 
       // Copy Prompt button with annotation badge
       if (buttons.copyPrompt) {
-        if (annotationCount && annotationCount > 0) {
+        if (captureActive || (annotationCount && annotationCount > 0)) {
           buttons.copyPrompt.style.display = '';
           let badge = buttons.copyPrompt.querySelector('.point-grab-badge') as HTMLElement;
           if (!badge) {
@@ -239,8 +272,12 @@ export function createToolbarRenderer(callbacks: ToolbarCallbacks): ToolbarRende
             badge.className = 'point-grab-badge';
             buttons.copyPrompt.appendChild(badge);
           }
-          badge.textContent = String(annotationCount);
-          buttons.copyPrompt.title = annotationCount === 1 ? 'Confirm & Copy 1 reviewed element' : `Confirm & Copy ${annotationCount} reviewed elements`;
+          badge.textContent = String(annotationCount ?? 0);
+          const label = pending ? 'Copying reviewed prompt…' : annotationCount ? 'End Capture & Copy' : 'End Capture';
+          buttons.copyPrompt.setAttribute('aria-busy', String(pending));
+          // Concise visible wait label; full operation/count remains in the accessible name.
+          buttons.copyPrompt.querySelector('.point-grab-copy-prompt-label')!.textContent = pending ? 'Copying…' : label;
+          buttons.copyPrompt.title = annotationCount ? `${label} ${annotationCount} reviewed elements` : label;
           buttons.copyPrompt.setAttribute('aria-label', buttons.copyPrompt.title);
         } else {
           buttons.copyPrompt.style.display = 'none';

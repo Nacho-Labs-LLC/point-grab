@@ -1,7 +1,7 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import type { Accessor } from "solid-js";
 import "./styles.css";
-
+type MountEffect = (setup: () => () => void) => void;
 interface Product {
   id: string;
   name: string;
@@ -82,7 +82,7 @@ function ProductCard(props: {
           class="save-button"
           type="button"
           aria-label={`Save ${props.product.name}`}
-          aria-pressed={props.saved}
+          aria-pressed={props.saved ? "true" : "false"}
           onClick={props.onSave}
         >
           {props.saved ? "♥" : "♡"}
@@ -206,7 +206,7 @@ function BagPanel(props: {
 }
 
 /** Is Send's destination (the local MCP server) reachable? */
-function McpStatus() {
+function McpStatus(props: { mountEffect: MountEffect }) {
   const [state, setState] = createSignal<"checking" | "online" | "offline">("checking");
   const check = async () => {
     try {
@@ -216,11 +216,11 @@ function McpStatus() {
       setState("offline");
     }
   };
-  onMount(() => {
+  props.mountEffect(() => {
     void check();
     const timer = setInterval(check, 10000);
     window.addEventListener("focus", check);
-    onCleanup(() => { clearInterval(timer); window.removeEventListener("focus", check); });
+    return () => { clearInterval(timer); window.removeEventListener("focus", check); };
   });
   return (
     <span class="mcp-status" data-testid="mcp-status" role="status" data-state={state()}>
@@ -233,26 +233,26 @@ function McpStatus() {
   );
 }
 
-function GrabGuide() {
+function GrabGuide(props: { mountEffect: MountEffect }) {
   return (
     <section class="grab-guide" data-testid="playground-guide" aria-labelledby="guide-heading">
       <div>
         <span class="eyebrow">SOLID PLAYGROUND</span>
         <h2 id="guide-heading">Try Point Grab on this storefront.</h2>
-        <McpStatus />
+        <McpStatus mountEffect={props.mountEffect} />
       </div>
       <ol>
-        <li><span>01</span><strong>Grab</strong><p>Hold <kbd>Ctrl+B</kbd>, hover a product card or a bag item and click. Your clipboard gets its HTML plus the Solid component and source file.</p></li>
-        <li><span>02</span><strong>Comment</strong><p>Toolbar <kbd>⋯</kbd> → Add Comment, click an element, write a note. Queue a few, then Confirm &amp; Copy.</p></li>
+        <li><span>01</span><strong>Grab</strong><p>Hold <kbd>Ctrl+B</kbd>, hover a product card or a bag item and click. For a grab without a comment, use Actions → Copy Element. It copies its HTML plus the Solid component and source file.</p></li>
+        <li><span>02</span><strong>Comment</strong><p>Select an element to open its comment editor automatically, then write a note. Accept copies the combined prompt and keeps capture active. Skip continues without adding a note; End Capture finishes.</p></li>
         <li><span>03</span><strong>Freeze</strong><p>Hover a product badge like <em>Bestseller</em>, hold <kbd>Ctrl+B</kbd> and press <kbd>F</kbd>. The detail and the spark hold still. <kbd>Esc</kbd> resumes.</p></li>
         <li><span>04</span><strong>Screenshot</strong><p><kbd>⋯</kbd> → Add screenshot, drag over the collection, add a note and Send it to your AI.</p></li>
-        <li><span>05</span><strong>History</strong><p>The clock button lists every grab. Click one to copy it again.</p></li>
+        <li><span>05</span><strong>History</strong><p>The clock keeps up to 50 saved Element texts and acknowledged screenshot summaries, not images or comment batches. Re-copy uses saved text. Text forwarding is best-effort; image Send waits for acknowledgement and retains failed work. A timeout may follow persistence; retry can duplicate it.</p></li>
       </ol>
     </section>
   );
 }
 
-export default function App() {
+export default function App(props: { mountEffect: MountEffect }) {
   const [query, setQuery] = createSignal("");
   const [category, setCategory] = createSignal("All objects");
   const [savedOnly, setSavedOnly] = createSignal(false);
@@ -350,7 +350,7 @@ export default function App() {
                     {(name) => (
                       <button
                         type="button"
-                        aria-pressed={category() === name}
+                        aria-pressed={category() === name ? "true" : "false"}
                         onClick={() => setCategory(name)}
                       >
                         {name}
@@ -361,7 +361,7 @@ export default function App() {
                 <button
                   class="saved-filter"
                   type="button"
-                  aria-pressed={savedOnly()}
+                  aria-pressed={savedOnly() ? "true" : "false"}
                   onClick={() => setSavedOnly((value) => !value)}
                 >
                   ♡ Saved only
@@ -406,7 +406,7 @@ export default function App() {
             />
           </div>
         </section>
-        <GrabGuide />
+        <GrabGuide mountEffect={props.mountEffect} />
       </main>
       <footer>
         <span>form / field</span>

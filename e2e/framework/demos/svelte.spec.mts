@@ -44,5 +44,5 @@ test('a grab of the live word count reflects the edit and resolves App.svelte', 
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const snippet = await grab(page, page.locator('.word-count'));
   expect(snippet).toContain('4 words');
-  expect(snippet).toMatch(/^in App at src\/App\.svelte:\d+:\d+$/m);
+  expect(snippet).toMatch(/^via: App@src\/App\.svelte:\d+:\d+$/m);
 });

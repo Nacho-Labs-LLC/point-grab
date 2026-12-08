@@ -85,6 +85,21 @@ test('opt-in config helpers are inert by default and expose the exact evidence c
   }
 });
 
+test('recordings use human-speed actions without slowing ordinary runs', async () => {
+  const evidence = await import('../e2e/evidence.ts');
+  assert.equal(typeof evidence.evidenceSlowMo, 'function');
+  const prior = process.env.POINT_GRAB_EVIDENCE_DIR;
+  try {
+    delete process.env.POINT_GRAB_EVIDENCE_DIR;
+    assert.equal(evidence.evidenceSlowMo(), undefined);
+    process.env.POINT_GRAB_EVIDENCE_DIR = 'unit-pacing-only';
+    assert.equal(evidence.evidenceSlowMo(), 350);
+  } finally {
+    if (prior === undefined) delete process.env.POINT_GRAB_EVIDENCE_DIR;
+    else process.env.POINT_GRAB_EVIDENCE_DIR = prior;
+  }
+});
+
 test('complete exact matrix passes, with structured counts', () => {
   const report = aggregateReports(matrix(), { exitCode: 0 });
   assert.equal(report.ok, true);

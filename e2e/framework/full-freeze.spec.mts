@@ -4,6 +4,7 @@ import {
   chooseAction, pick, clipboard, toast, transformOf,
 } from './fixtures.mts';
 import { checkpoint } from '../checkpoint';
+import { reviewFill } from '../review-test';
 
 // Read real motion at multiple times, not merely the presence of a Freeze overlay.
 async function motionSamples(page: Page, target: Locator, phase: string, frozen: boolean) {
@@ -12,8 +13,18 @@ async function motionSamples(page: Page, target: Locator, phase: string, frozen:
   await page.waitForTimeout(600);
   samples.push(await transformOf(target));
   await checkpoint(page, `${phase}-end`);
-  if (frozen) expect(samples[1], phase).toBe(samples[0]);
-  else expect(samples[1], phase).not.toBe(samples[0]);
+  if (frozen) {
+    expect(samples[1], phase).toBe(samples[0]);
+    const animations = await target.evaluate(el => el.getAnimations().map(animation => animation.playState));
+    expect(animations.length, `${phase}: nonempty animation oracle`).toBeGreaterThan(0);
+    expect(animations.every(state => state === 'paused')).toBe(true);
+  } else {
+    // Periodic animations revisit equal poses; bounded polling avoids endpoint aliasing.
+    await expect.poll(() => transformOf(target), { message: phase }).not.toBe(samples[0]);
+    const animations = await target.evaluate(el => el.getAnimations().map(animation => animation.playState));
+    expect(animations.length, `${phase}: nonempty animation oracle`).toBeGreaterThan(0);
+    expect(animations.some(state => state === 'running')).toBe(true);
+  }
   if (process.env.POINT_GRAB_EVIDENCE_DIR) {
     await test.info().attach(`${phase}-measured-transforms`, { body: JSON.stringify({ phase, frozen, samples }, null, 2), contentType: 'application/json' });
   }
@@ -80,14 +91,14 @@ test('full Freeze: hover detail stays after pointer leaves; frozen selection acc
   const editor = page.getByRole('dialog', { name: 'Add comment', exact: true });
   await expect(editor).toBeVisible();
   const comment = `${framework}: preserve this hover detail`;
-  await editor.getByRole('textbox').fill(comment);
+  await reviewFill(editor.getByRole('textbox'), comment);
   await checkpoint(page, 'comment-on-actually-frozen-hover-detail');
   await expect(freezeLayer(page)).toBeVisible();
-  await editor.getByRole('button', { name: 'Add to Review' }).click();
+  await editor.getByRole('button', { name: 'Accept' }).click();
   await expect(toolbarButton(page, 'copyPrompt')).toBeVisible();
   await checkpoint(page, 'frozen-hover-comment-queued');
   await toolbarButton(page, 'copyPrompt').click();
-  await expect(toast(page)).toContainText('Confirmed & copied');
+  await expect(toast(page)).toContainText('Capture ended; prompt copied');
   await expect.poll(() => clipboard(page)).toContain(comment);
   if (process.env.POINT_GRAB_EVIDENCE_DIR) await test.info().attach('copied-frozen-hover-comment', { body: await clipboard(page), contentType: 'text/plain' });
   await expect(freezeLayer(page)).not.toBeVisible();

@@ -4,7 +4,7 @@ const POPOVER_ID = '__point-grab-comment-popover__';
 const STYLE_ID = '__point-grab-comment-styles__';
 
 export interface CommentPopover {
-  show(mode?: 'single' | 'multi'): void;
+  show(mode?: 'single' | 'multi', edit?: { comment: string; onDelete: () => void }): void;
   hide(): void;
   isVisible(): boolean;
   isPopoverElement(el: Element): boolean;
@@ -14,15 +14,63 @@ export interface CommentPopover {
 export interface CommentPopoverCallbacks {
   onSubmit: (comment: string) => void;
   onCancel: () => void;
+  /** Programmatic dismissal abandons editor identity, not the accepted annotation. */
+  onHide?: () => void;
 }
 
 export function createCommentPopover(callbacks: CommentPopoverCallbacks): CommentPopover {
   let popover: HTMLDivElement | null = null;
   let textarea: HTMLTextAreaElement | null = null;
   let submitBtn: HTMLButtonElement | null = null;
+  let deleteBtn: HTMLButtonElement | null = null;
+  let onDelete: (() => void) | undefined;
   let visible = false;
   let currentMode: 'single' | 'multi' = 'single';
   let keydownHandler: ((e: KeyboardEvent) => void) | null = null;
+  let invoker: HTMLElement | null = null;
+  let markerId: string | undefined;
+  let validation: HTMLDivElement | null = null;
+  let cancelAutofocus: (() => void) | undefined;
+
+  function scheduleAutofocus(field: HTMLTextAreaElement): void {
+    cancelAutofocus?.();
+    let frame = 0;
+    let cancelled = false;
+    let attempts = 0;
+    const deadline = performance.now() + 1000;
+    const cancel = () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      document.removeEventListener('focusin', cancel, true);
+      document.removeEventListener('pointerdown', cancel, true);
+      document.removeEventListener('keydown', cancel, true);
+      field.removeEventListener('input', cancel);
+      if (cancelAutofocus === cancel) cancelAutofocus = undefined;
+    };
+    cancelAutofocus = cancel;
+    // A deliberate interaction wins over pending automatic focus, even inside the dialog.
+    document.addEventListener('focusin', cancel, true);
+    document.addEventListener('pointerdown', cancel, true);
+    document.addEventListener('keydown', cancel, true);
+    field.addEventListener('input', cancel);
+    const focusWhenReady = () => {
+      if (cancelled) return; // Includes callbacks already dequeued by an older show.
+      if (!visible || textarea !== field || !field.isConnected || ++attempts > 60 || performance.now() >= deadline) {
+        cancel();
+        return;
+      }
+      // Two rAFs are not a rendering guarantee. Sample the actual field after the
+      // visible class is applied; native focus on visibility:hidden is ignored.
+      const style = getComputedStyle(field);
+      if (style.visibility === 'visible' && style.display !== 'none' && field.getClientRects().length > 0) {
+        cancel();
+        field.focus({ preventScroll: true });
+        return;
+      }
+      frame = requestAnimationFrame(focusWhenReady);
+    };
+    frame = requestAnimationFrame(focusWhenReady);
+  }
 
   function injectStyles(): void {
     if (document.getElementById(STYLE_ID)) return;
@@ -120,6 +168,17 @@ export function createCommentPopover(callbacks: CommentPopoverCallbacks): Commen
     textarea = document.createElement('textarea');
     textarea.placeholder = 'What should change about this element?';
     textarea.rows = 3;
+    textarea.id = '__point-grab-comment-field__';
+    const label = document.createElement('label');
+    label.htmlFor = textarea.id;
+    label.textContent = 'Comment';
+    label.style.cssText = 'display:block;margin-bottom:6px;color:var(--point-grab-popover-text,#e2e8f0);font-size:13px';
+    validation = document.createElement('div');
+    validation.id = '__point-grab-comment-error__';
+    validation.setAttribute('role', 'alert');
+    validation.style.cssText = 'color:var(--point-grab-popover-text,#e2e8f0);font-size:13px;margin-top:6px';
+    textarea.setAttribute('aria-describedby', validation.id);
+    textarea.addEventListener('input', () => { validation!.textContent = ''; textarea!.removeAttribute('aria-invalid'); });
 
     const footer = document.createElement('div');
     footer.className = 'point-grab-comment-footer';
@@ -145,6 +204,8 @@ export function createCommentPopover(callbacks: CommentPopoverCallbacks): Commen
         doHide();
         callbacks.onSubmit(comment);
       } else {
+        validation!.textContent = 'Enter a comment before accepting.';
+        textarea!.setAttribute('aria-invalid', 'true');
         textarea!.style.borderColor = 'var(--point-grab-accent, #3b82f6)';
         textarea!.setAttribute('placeholder', 'Please enter a comment...');
         textarea!.focus();
@@ -157,9 +218,18 @@ export function createCommentPopover(callbacks: CommentPopoverCallbacks): Commen
       }
     });
 
+    deleteBtn = document.createElement('button');
+    deleteBtn.className = 'point-grab-comment-btn point-grab-comment-delete';
+    deleteBtn.textContent = 'Delete';
+    deleteBtn.addEventListener('click', event => {
+      event.preventDefault(); event.stopPropagation(); doHide(); onDelete?.();
+    });
+    footer.appendChild(deleteBtn);
     footer.appendChild(cancelBtn);
     footer.appendChild(submitBtn);
+    popover.appendChild(label);
     popover.appendChild(textarea);
+    popover.appendChild(validation);
     popover.appendChild(footer);
 
     document.body.appendChild(popover);
@@ -170,11 +240,12 @@ export function createCommentPopover(callbacks: CommentPopoverCallbacks): Commen
     if (keydownHandler) return;
 
     keydownHandler = (e: KeyboardEvent) => {
-      // When textarea is focused, prevent keyboard handler from intercepting
-      if (textarea && document.activeElement === textarea) {
+      // The entire editor owns its keys, including Escape from its buttons.
+      if (popover?.contains(document.activeElement)) {
         e.stopImmediatePropagation();
 
         if (e.key === 'Escape') {
+          e.preventDefault();
           doHide();
           callbacks.onCancel();
         }
@@ -192,28 +263,51 @@ export function createCommentPopover(callbacks: CommentPopoverCallbacks): Commen
   }
 
   function doHide(): void {
+    cancelAutofocus?.();
+    const restore = visible;
     visible = false;
     popover?.classList.remove('point-grab-comment-visible');
     detachKeydownInterceptor();
+    if (restore) {
+      const returnFocus = () => {
+        if (!popover?.isConnected || visible) return;
+        const marker = markerId ? document.querySelector<HTMLElement>(`[data-point-grab-marker="${markerId}"]`) : null;
+        const candidate = marker ?? invoker;
+        const usable = candidate?.isConnected && !candidate.closest('[hidden]') && !candidate.closest('.point-grab-toolbar-hidden');
+        (usable ? candidate : document.querySelector<HTMLElement>('[data-point-grab-btn="selection"]'))?.focus({ preventScroll: true });
+      };
+      returnFocus();
+      queueMicrotask(returnFocus); // Accept/Delete can replace or remove the invoking marker.
+    }
   }
 
   return {
-    show(mode?: 'single' | 'multi'): void {
+    show(mode?: 'single' | 'multi', edit?: { comment: string; onDelete: () => void }): void {
       const el = ensurePopover();
+      invoker = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+      if (invoker && !invoker.closest('[data-point-grab-marker], [data-point-grab-btn]') && invoker.id !== '') invoker = null;
+      markerId = invoker?.dataset.pointGrabMarker;
+      validation!.textContent = '';
+      textarea!.removeAttribute('aria-invalid');
       currentMode = mode ?? 'single';
-      textarea!.value = '';
+      textarea!.value = edit?.comment ?? '';
+      onDelete = edit?.onDelete;
+      deleteBtn!.hidden = !edit;
       if (submitBtn) {
-        submitBtn.textContent = currentMode === 'multi' ? 'Add to Review' : 'Copy Commented Grab';
+        submitBtn.textContent = currentMode === 'multi' ? 'Accept' : 'Copy Commented Grab';
       }
+      const cancel = el.querySelector('.point-grab-comment-cancel');
+      if (cancel) cancel.textContent = edit ? 'Cancel' : currentMode === 'multi' ? 'Skip' : 'Cancel';
       visible = true;
       void el.offsetHeight;
       el.classList.add('point-grab-comment-visible');
       attachKeydownInterceptor();
-      requestAnimationFrame(() => textarea?.focus());
+      scheduleAutofocus(textarea!);
     },
 
     hide(): void {
       doHide();
+      callbacks.onHide?.();
     },
 
     isVisible(): boolean {
@@ -231,6 +325,7 @@ export function createCommentPopover(callbacks: CommentPopoverCallbacks): Commen
     },
 
     dispose(): void {
+      cancelAutofocus?.();
       detachKeydownInterceptor();
       popover?.remove();
       document.getElementById(STYLE_ID)?.remove();

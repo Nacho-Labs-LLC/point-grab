@@ -1,5 +1,5 @@
 ---
-import Base from "../../layouts/Base.astro";
+import Base from "../../layouts/Docs.astro";
 import Section from "../../components/Section.astro";
 import CodeBlock from "../../components/CodeBlock.astro";
 import {
@@ -29,7 +29,7 @@ import {
     <div class="mx-auto max-w-3xl">
       <h1 class="text-4xl font-bold">API Reference</h1>
       <p class="mt-4 text-lg text-text-muted">
-        Complete API reference for the point-grab core library.
+        Reference for the current @point-grab/core checkout. Start with Installation for setup; published package versions may not include every working-tree feature shown here. Examples below are integration excerpts unless imports and initialization are included.
       </p>
 
       <!-- Table of contents -->
@@ -59,7 +59,7 @@ import {
           <span class="text-point-grab-blue">init</span>(options?: <span class="text-text-faint">Partial&lt;PointGrabOptions&gt;</span>): <span class="text-amber">PointGrabAPI</span>
         </div>
         <p class="mt-2 text-sm text-text-muted">
-          Create a new point-grab instance. Accepts optional configuration. Returns a no-op API in production when <code class="text-amber font-mono">devOnly: true</code>.
+          Create an independent browser instance; core init is not a singleton. With devOnly: true, a falsy globalThis.__POINT_GRAB_DEV__ returns a no-op API; an absent flag enables it. Core does not inspect NODE_ENV or ngDevMode. Adapters add their own guards. Initialize only in development, and dispose on teardown.
         </p>
         <CodeBlock class="mt-3" lang="typescript" code={codeInit} />
       </div>
@@ -73,7 +73,7 @@ import {
           <div><span class="text-point-grab-blue">isActive</span>(): <span class="text-amber">boolean</span></div>
         </div>
         <p class="mt-2 text-sm text-text-muted">
-          Programmatically control the inspector. <code class="text-amber font-mono">activate()</code> starts element picking, <code class="text-amber font-mono">deactivate()</code> stops it. <code class="text-amber font-mono">toggle()</code> switches between the two states.
+          Programmatically control picking. activate() respects enabled; deactivate() suspends picking, closes the draft and releases Freeze, retaining accepted notes. toggle() switches active state, not Finish. These methods do not finalize or deliver a comment batch.
         </p>
         <CodeBlock class="mt-3" lang="typescript" code={codeActivate} />
       </div>
@@ -110,6 +110,7 @@ import {
         <p class="mt-2 text-sm text-text-muted">
           Set custom resolvers for component names and source file locations. Only one of each can be active &mdash; setting a new one replaces the previous. Framework adapters call these automatically.
         </p>
+        <p class="mt-2 text-sm text-text-muted"><code class="text-amber font-mono">setElementFromPoint(fn: (x: number, y: number) =&gt; Element | null): void</code> overrides picker hit testing, for example to traverse open shadow roots. It does not supply component/source metadata.</p>
       </div>
 
       <!-- showToolbar / hideToolbar / setThemeMode -->
@@ -131,7 +132,7 @@ import {
           <div><span class="text-point-grab-blue">clearHistory</span>(): <span class="text-text-faint">void</span></div>
         </div>
         <p class="mt-2 text-sm text-text-muted">
-          Access the in-memory capture history (up to 50 entries). Returns a copy of the array.
+          Access up to 50 newest-first successful explicit Copy Element entries and acknowledged screenshot text summaries (no PNG/base64). Returns a shallow array copy, not deep-cloned entries. Comment batches, HTML and Styles add no row. Clear History resets local rows and last target, not accepted notes or server records.
         </p>
       </div>
 
@@ -151,55 +152,31 @@ import {
   <Section id="types" padding="md">
     <div class="mx-auto max-w-3xl">
       <h2 class="text-2xl font-bold">Types</h2>
-      <p class="mt-3 text-text-muted">Key interfaces exported from the <code class="text-amber font-mono">point-grab</code> package.</p>
+      <p class="mt-3 text-text-muted">Key interfaces exported from <code class="text-amber font-mono">@point-grab/core</code>. PointGrabOptions extends ContextFormatOptions (the three optional formatting limits are flattened below). ScreenGrab and ScreenGrabSummary are shown with history types.</p>
 
       <!-- PointGrabOptions -->
-      <div class="mt-8">
-        <h3 class="text-lg font-semibold"><code class="font-mono text-amber">PointGrabOptions</code></h3>
-        <CodeBlock class="mt-3" lang="typescript" code={codePointGrabOptions} />
-      </div>
+      <details class="mt-3"><summary><h3 class="text-lg font-semibold"><code class="font-mono text-amber">PointGrabOptions</code></h3></summary><div class="reference-body"><CodeBlock class="mt-3" lang="typescript" code={codePointGrabOptions} /></div></details>
 
       <!-- ElementContext -->
-      <div class="mt-8">
-        <h3 class="text-lg font-semibold"><code class="font-mono text-amber">ElementContext</code></h3>
-        <CodeBlock class="mt-3" lang="typescript" code={codeElementContext} />
-      </div>
+      <details class="mt-3"><summary><h3 class="text-lg font-semibold"><code class="font-mono text-amber">ElementContext</code></h3></summary><div class="reference-body"><CodeBlock class="mt-3" lang="typescript" code={codeElementContext} /></div></details>
 
       <!-- ComponentStackEntry -->
-      <div class="mt-8">
-        <h3 class="text-lg font-semibold"><code class="font-mono text-amber">ComponentStackEntry</code></h3>
-        <CodeBlock class="mt-3" lang="typescript" code={codeStackEntry} />
-      </div>
+      <details class="mt-3"><summary><h3 class="text-lg font-semibold"><code class="font-mono text-amber">ComponentStackEntry</code></h3></summary><div class="reference-body"><CodeBlock class="mt-3" lang="typescript" code={codeStackEntry} /></div></details>
 
       <!-- HistoryEntry -->
-      <div class="mt-8">
-        <h3 class="text-lg font-semibold"><code class="font-mono text-amber">HistoryEntry</code></h3>
-        <CodeBlock class="mt-3" lang="typescript" code={codeHistoryEntry} />
-      </div>
+      <details class="mt-3"><summary><h3 class="text-lg font-semibold"><code class="font-mono text-amber">HistoryEntry</code></h3></summary><div class="reference-body"><CodeBlock class="mt-3" lang="typescript" code={codeHistoryEntry} /></div></details>
 
       <!-- Plugin -->
-      <div class="mt-8">
-        <h3 class="text-lg font-semibold"><code class="font-mono text-amber">Plugin</code></h3>
-        <CodeBlock class="mt-3" lang="typescript" code={codePlugin} />
-      </div>
+      <details class="mt-3"><summary><h3 class="text-lg font-semibold"><code class="font-mono text-amber">Plugin</code></h3></summary><div class="reference-body"><CodeBlock class="mt-3" lang="typescript" code={codePlugin} /></div></details>
 
       <!-- Theme -->
-      <div class="mt-8">
-        <h3 class="text-lg font-semibold"><code class="font-mono text-amber">Theme</code></h3>
-        <CodeBlock class="mt-3" lang="typescript" code={codeTheme} />
-      </div>
+      <details class="mt-3"><summary><h3 class="text-lg font-semibold"><code class="font-mono text-amber">Theme</code></h3></summary><div class="reference-body"><CodeBlock class="mt-3" lang="typescript" code={codeTheme} /></div></details>
 
       <!-- ComponentResolver / SourceResolver -->
-      <div class="mt-8">
-        <h3 class="text-lg font-semibold"><code class="font-mono text-amber">ComponentResolver</code> / <code class="font-mono text-amber">SourceResolver</code></h3>
-        <CodeBlock class="mt-3" lang="typescript" code={codeResolvers} />
-      </div>
+      <details class="mt-3"><summary><h3 class="text-lg font-semibold"><code class="font-mono text-amber">ComponentResolver</code> / <code class="font-mono text-amber">SourceResolver</code></h3></summary><div class="reference-body"><CodeBlock class="mt-3" lang="typescript" code={codeResolvers} /></div></details>
 
       <!-- ClassFilter / HtmlCleaner -->
-      <div class="mt-8">
-        <h3 class="text-lg font-semibold"><code class="font-mono text-amber">ClassFilter</code> / <code class="font-mono text-amber">HtmlCleaner</code></h3>
-        <CodeBlock class="mt-3" lang="typescript" code={codeFilterTypes} />
-      </div>
+      <details class="mt-3"><summary><h3 class="text-lg font-semibold"><code class="font-mono text-amber">ClassFilter</code> / <code class="font-mono text-amber">HtmlCleaner</code></h3></summary><div class="reference-body"><CodeBlock class="mt-3" lang="typescript" code={codeFilterTypes} /></div></details>
     </div>
   </Section>
 
@@ -238,19 +215,23 @@ import {
             </tr>
             <tr class="border-b border-border/50 bg-bg-raised/50">
               <td class="px-4 py-2.5 font-mono text-amber text-xs">onElementSelect(context)</td>
-              <td class="px-4 py-2.5 text-text-muted">Element is clicked. Receives full <code class="text-text-faint font-mono">ElementContext</code>.</td>
+              <td class="px-4 py-2.5 text-text-muted">Explicit Copy Element builds context. Default comment-first picks do not fire this hook.</td>
             </tr>
             <tr class="border-b border-border/50">
               <td class="px-4 py-2.5 font-mono text-amber text-xs">onBeforeCopy(context)</td>
-              <td class="px-4 py-2.5 text-text-muted">Just before the snippet is written to clipboard</td>
+              <td class="px-4 py-2.5 text-text-muted">Explicit Copy Element before formatting/write, not every clipboard path.</td>
             </tr>
             <tr class="border-b border-border/50 bg-bg-raised/50">
               <td class="px-4 py-2.5 font-mono text-amber text-xs">onCopySuccess(text, context, prompt?)</td>
-              <td class="px-4 py-2.5 text-text-muted">Clipboard write succeeded. <code class="text-text-faint font-mono">prompt</code> is set for commented grabs and confirmed multi-element review batches.</td>
+              <td class="px-4 py-2.5 text-text-muted">Successful explicit Element/HTML, or successful Finish per survivor. prompt is that item's comment, not the full batch. Accept/edit/delete, Styles, history re-copy and image Send do not fire it. Not proof of remote delivery.</td>
             </tr>
             <tr class="border-b border-border/50">
               <td class="px-4 py-2.5 font-mono text-amber text-xs">onCopyError(error)</td>
-              <td class="px-4 py-2.5 text-text-muted">Clipboard write failed</td>
+              <td class="px-4 py-2.5 text-text-muted">Explicit Copy Element failure. Other copy paths show failure feedback without this hook.</td>
+            </tr>
+            <tr>
+              <td class="px-4 py-2.5 font-mono text-amber text-xs">onScreenGrab(context, snippet)</td>
+              <td class="px-4 py-2.5 text-text-muted">Explicit image Send awaits exactly one transport. Resolve only after acknowledgement; reject to retain preview/comment for retry. Separate from text-copy hooks.</td>
             </tr>
             <tr>
               <td class="px-4 py-2.5 font-mono text-amber text-xs">transformCopyContent(text, context)</td>
@@ -262,7 +243,7 @@ import {
 
       <!-- Execution order -->
       <h3 class="text-lg font-semibold mt-8">Execution order</h3>
-      <p class="mt-2 text-sm text-text-muted">Plugins execute in registration order. The full lifecycle for a capture:</p>
+      <p class="mt-2 text-sm text-text-muted">Plugins execute in registration order. Text transforms run on explicit Element and comment snapshots, not HTML, Styles or history. Generated output is budgeted after transformation, so it is not an unbounded raw-output escape hatch. Event/hook exceptions are warned and isolated by the registry; setup and awaited image transport failures need caller handling. The action-specific lifecycles:</p>
       <CodeBlock class="mt-3" lang="text" code={codeExecOrder} />
 
       <!-- Writing a plugin -->
@@ -284,6 +265,7 @@ import {
         Given a DOM element, return the closest component name, host element, and ancestor stack. Walk up the DOM or framework tree collecting every component boundary.
       </p>
       <CodeBlock class="mt-3" lang="typescript" code={codeComponentResolver} />
+      <p class="mt-2 text-sm text-text-faint">These custom-adapter excerpts assume imported ComponentResolver/SourceResolver types and your own __myFramework__ metadata contract. It is illustrative, not a supported third-party framework API. Stack entries may provide source explicitly; null means unknown, while omitted source permits host resolution.</p>
 
       <h3 class="text-lg font-semibold mt-8">SourceResolver</h3>
       <p class="mt-2 text-sm text-text-muted">

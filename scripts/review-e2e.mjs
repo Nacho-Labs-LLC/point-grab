@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 
 import { FRAMEWORKS, REVIEW_SUITES, runnerOutputDir } from './review-settings.cjs';
 export { FRAMEWORKS };
-export const EXPECTED_SUITES = ['site', ...FRAMEWORKS.map(f => `framework-${f}`), 'page-capture', 'freeze', 'solid-storefront'];
+export const EXPECTED_SUITES = REVIEW_SUITES.map(suite => suite.name);
 export const REQUIRED_DEMO_JOURNEYS = JSON.parse(readFileSync(new URL('./review-demo-journeys.json', import.meta.url), 'utf8'));
 export const REQUIRED_COVERAGE = Object.fromEntries(FRAMEWORKS.map(framework => [
   `framework-${framework}`, [

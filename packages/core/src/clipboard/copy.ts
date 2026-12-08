@@ -1,6 +1,6 @@
-import type { ElementContext, ComponentStackEntry, ComponentResolver, SourceResolver, ClassFilter, HtmlCleaner } from '../types';
+import type { ElementContext, ComponentStackEntry, ComponentResolver, SourceResolver, ClassFilter, HtmlCleaner, ContextFormatOptions } from '../types';
 import type { PluginRegistry } from '../plugins/plugin-registry';
-import { generateSnippet } from './generate-snippet';
+import { formatCopyItems } from './format-copy';
 import { showToast, type ToastDetail } from '../overlay/toast';
 import { filterFrameworkClasses, extractElementDescription } from '../utils';
 
@@ -8,6 +8,7 @@ export interface CopyDeps {
   getComponentResolver: () => ComponentResolver | null;
   getSourceResolver: () => SourceResolver | null;
   getMaxContextLines: () => number;
+  getContextFormatOptions?: () => ContextFormatOptions;
   getClassFilters?: () => ClassFilter[];
   getHtmlCleaners?: () => HtmlCleaner[];
   pluginRegistry: PluginRegistry;
@@ -44,18 +45,19 @@ export function buildElementContext(
       let line: number | null = null;
       let column: number | null = null;
 
-      if (entry.hostElement && sourceResolver) {
-        const src = sourceResolver(entry.hostElement);
-        if (src) {
-          filePath = src.filePath;
-          line = src.line;
-          column = src.column;
-        }
+      const src = entry.source !== undefined
+        ? entry.source
+        : entry.hostElement && sourceResolver ? sourceResolver(entry.hostElement) : null;
+      if (src) {
+        filePath = src.filePath;
+        line = src.line;
+        column = src.column;
       }
 
       // Adapters that report one entry per DOM element (e.g. Svelte) repeat a component
       // for each of its wrapper elements. Keep only the innermost: where it renders the child.
-      if (componentStack.at(-1)?.name === entry.name) continue;
+      // Explicit-source adapters report actual boundaries, including same-named ancestors.
+      if (entry.source === undefined && componentStack.at(-1)?.name === entry.name) continue;
       componentStack.push({ name: entry.name, filePath, line, column });
     }
   }
@@ -101,8 +103,7 @@ export async function copyElement(element: Element, deps: CopyDeps): Promise<Cop
   deps.pluginRegistry.callHook('onElementSelect', context);
   deps.pluginRegistry.callHook('onBeforeCopy', context);
 
-  let snippet = generateSnippet(context, deps.getMaxContextLines(), htmlCleaners);
-  snippet = deps.pluginRegistry.callTransformHook(snippet, context);
+  const { text: snippet } = formatCopyItems([{ context, comment: '' }], deps.getMaxContextLines(), deps.pluginRegistry, htmlCleaners, deps.getContextFormatOptions?.(), false);
 
   try {
     await navigator.clipboard.writeText(snippet);
