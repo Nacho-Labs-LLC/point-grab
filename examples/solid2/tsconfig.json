@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
+    "noEmit": true,
+    "types": ["vite/client"],
+    "paths": { "solid-js": ["./node_modules/solid-js"] }
+  },
+  "include": ["src", "../solid/src/App.tsx", "vite.config.ts"]
+}

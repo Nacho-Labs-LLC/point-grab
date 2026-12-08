@@ -1,0 +1,20 @@
+{
+  "name": "point-grab-example-solid2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@point-grab/core": "workspace:*",
+    "@point-grab/solid": "workspace:*",
+    "@solidjs/web": "2.0.4",
+    "solid-js": "2.0.4"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "^3.0.1",
+    "vite": "^8.4.1"
+  }
+}
