@@ -2,6 +2,8 @@
 
 ## Vite setup
 
+In an existing Solid/Vite app, install `@point-grab/core` and `@point-grab/solid` with npm. The examples below are integration excerpts; your existing Solid app and Vite dependencies are prerequisites. This describes the current checkout; published packages and saved demos may lag its capture behavior.
+
 ```ts
 import solid from 'vite-plugin-solid';
 import pointGrabSolid from '@point-grab/solid/vite';
@@ -17,11 +19,14 @@ Initialize once in the browser entry point:
 import { initPointGrabSolid } from '@point-grab/solid';
 const grab = initPointGrabSolid();
 grab.showToolbar(); // Optional: expose actions immediately without activating the picker.
+// On integration teardown: disposePointGrab() from @point-grab/solid.
 ```
 
 The pre-transform runs during Vite **serve only**, before Solid compiles JSX. It annotates intrinsic elements with their original JSX file/line/column and nearest named PascalCase lexical component. Inline `For`/`Show` render callbacks retain that component context. The default source root follows Vite's resolved root; `pointGrabSolid({ root })` overrides it explicitly. Dependencies and non-JSX modules are skipped. Existing explicit metadata is respected.
 
 The runtime adapter installs component/source resolvers and strips instrumentation and hydration attributes from copied HTML. Caller-provided class filters and HTML cleaners are retained alongside the defaults. Native text selection, Ctrl/Cmd+C and editable inputs use the shared core keyboard contract.
+
+Initialize once behind your app's development guard, not during server rendering. Repeat init returns the same module-level instance; call `disposePointGrab()` to dispose and reset it. Try Ctrl+B → pick → Accept/Skip → End Capture & Copy; failed clipboard writes retain reviewed notes. Core's absent development flag is permissive, not automatic production exclusion.
 
 ### Metadata boundaries
 

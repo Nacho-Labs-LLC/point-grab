@@ -16,6 +16,7 @@ npm install @point-grab/core
 import { init } from '@point-grab/core';
 
 const pointGrab = init();
+// On integration teardown: pointGrab.dispose();
 ```
 
 Default flow:
@@ -26,6 +27,8 @@ Default flow:
 - continue selecting targets without holding the shortcut
 - choose **End Capture & Copy** to finish with one combined prompt
 
+Initialize once in a browser development entry point, not during SSR. Core `init()` creates a new independent instance on every call. `devOnly: true` checks `globalThis.__POINT_GRAB_DEV__`; an absent flag enables it. Core does not inspect NODE_ENV or ngDevMode. Keep your own app's development guard. This guide describes the current checkout; npm/CDN and saved demos may use older published behavior. Use HTTPS or localhost and allow clipboard permission.
+
 The toolbar's selection button also starts a persistent capture session. Accepted
 comments update the aggregate clipboard immediately; numbered markers let you edit
 or delete a comment. There is no fixed item limit. If copying fails, the reviewed
@@ -35,7 +38,7 @@ for copying without a comment. Freeze and screenshot capture remain separate act
 
 Incremental review updates are clipboard-only. Successful Finish calls
 `onCopySuccess` once per surviving annotation, so MCP integrations do not receive
-duplicate records as notes are accepted or edited. Disabling, dismissing, or
+incremental records as notes are accepted or edited (delivery itself is not exactly-once). Disabling, dismissing, or
 starting a screenshot suspends marker editing; reactivate capture to resume.
 
 Copied context is terse plain text for an LLM: numbered instruction first, then
@@ -117,6 +120,7 @@ Framework adapters build on top of `@point-grab/core`:
 - `@point-grab/angular`
 - `@point-grab/vue`
 - `@point-grab/svelte`
+- `@point-grab/solid`
 - `@point-grab/web-components`
 
 ## MCP integration

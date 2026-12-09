@@ -1,7 +1,8 @@
 ---
-import Base from "../../layouts/Base.astro";
+import Base from "../../layouts/Docs.astro";
 import Section from "../../components/Section.astro";
 import CodeBlock from "../../components/CodeBlock.astro";
+import DocsTabs from "../../components/DocsTabs.astro";
 ---
 
 <Base title="MCP Integration — point-grab" description="Connect point-grab to AI coding agents via MCP.">
@@ -9,7 +10,7 @@ import CodeBlock from "../../components/CodeBlock.astro";
     <div class="mx-auto max-w-3xl">
       <h1 class="text-4xl font-bold">MCP Integration</h1>
       <p class="mt-4 text-lg text-text-muted">
-        Connect point-grab to AI coding agents via the Model Context Protocol.
+        Let an agent retrieve captures that reached your local server. This describes the current checkout, not a guarantee that an older published server supports image Send.
       </p>
 
       <!-- Table of contents -->
@@ -28,20 +29,56 @@ import CodeBlock from "../../components/CodeBlock.astro";
     </div>
   </Section>
 
+  <Section id="client-setup" padding="md">
+    <div class="mx-auto max-w-3xl">
+      <h2 class="text-2xl font-bold">Connect your client</h2>
+      <p class="mt-3 text-text-muted">Prerequisites: Node.js 22.23.4 or newer, an installed MCP-capable client, and Point Grab initialized in your browser app with mcpWebhook: true. Choose one client below; it launches the stdio server and HTTP receiver. Do not separately start a second listener on the same port.</p>
+      <DocsTabs id="mcp-client" label="MCP client" tabs={[{id:'setup-claude-code',label:'Claude Code'},{id:'setup-cursor',label:'Cursor'}]}>
+        <div id="setup-claude-code" role="tabpanel" aria-labelledby="mcp-client-tab-setup-claude-code" tabindex="0">
+      <p class="mt-3 text-text-muted">Quickest approach &mdash; one command:</p>
+      <CodeBlock class="mt-3" code="claude mcp add point-grab -- npx @point-grab/mcp-server" />
+
+      <p class="mt-6 text-text-muted">Or add to your project's <code class="text-amber font-mono">.mcp.json</code>:</p>
+      <CodeBlock class="mt-3" lang="json" filename=".mcp.json" code={`{
+  "mcpServers": {
+    "point-grab": {
+      "command": "npx",
+      "args": ["@point-grab/mcp-server"]
+    }
+  }
+}`} />
+        </div>
+        <div id="setup-cursor" role="tabpanel" aria-labelledby="mcp-client-tab-setup-cursor" tabindex="0">
+      <p class="mt-3 text-text-muted">Add to <code class="text-amber font-mono">.cursor/mcp.json</code>:</p>
+      <CodeBlock class="mt-3" lang="json" filename=".cursor/mcp.json" code={`{
+  "mcpServers": {
+    "point-grab": {
+      "command": "npx",
+      "args": ["@point-grab/mcp-server"]
+    }
+  }
+}`} />
+        </div>
+      </DocsTabs>
+      <p class="mt-6 text-text-muted">Verify the connection: start your app, pick a target, Accept a note, then End Capture &amp; Copy. Ask the agent to call point_grab_recent. Only a returned row proves receipt; clipboard success does not. Missing rows? Check client server logs, port conflicts, the browser's localhost destination, Origin policy and local-network permission. A successful /health probe alone is not permission to POST.</p>
+    </div>
+  </Section>
+
   <!-- What is MCP -->
   <Section id="what-is-mcp" padding="md" background="raised">
     <div class="mx-auto max-w-3xl">
-      <h2 class="text-2xl font-bold">What is MCP</h2>
+      <details><summary><h2 class="text-2xl font-bold">What is MCP</h2></summary><div class="reference-body">
       <p class="mt-3 text-text-muted">
         MCP (Model Context Protocol) is a standard for connecting AI agents to external tools and data sources. An MCP server exposes "tools" that agents can call. The <code class="text-amber font-mono">@point-grab/mcp-server</code> exposes tools that let an agent query element captures from your running web app &mdash; you inspect an element in the browser, and your AI agent gets the full context it needs to make changes.
       </p>
+</div></details>
     </div>
   </Section>
 
   <!-- How it works -->
   <Section id="how-it-works" padding="md">
     <div class="mx-auto max-w-3xl">
-      <h2 class="text-2xl font-bold">How it works</h2>
+      <details><summary><h2 class="text-2xl font-bold">How it works</h2></summary><div class="reference-body">
 
       <!-- Flow diagram -->
       <div class="mt-6 rounded-xl border border-border bg-bg-raised p-6 overflow-x-auto">
@@ -91,42 +128,7 @@ import CodeBlock from "../../components/CodeBlock.astro";
           </div>
         </div>
       </div>
-    </div>
-  </Section>
-
-  <!-- Setup for Claude Code -->
-  <Section id="setup-claude-code" padding="md" background="raised">
-    <div class="mx-auto max-w-3xl">
-      <h2 class="text-2xl font-bold">Setup for Claude Code</h2>
-
-      <p class="mt-3 text-text-muted">Quickest approach &mdash; one command:</p>
-      <CodeBlock class="mt-3" code="claude mcp add point-grab -- npx @point-grab/mcp-server" />
-
-      <p class="mt-6 text-text-muted">Or add to your project's <code class="text-amber font-mono">.mcp.json</code>:</p>
-      <CodeBlock class="mt-3" lang="json" filename=".mcp.json" code={`{
-  "mcpServers": {
-    "point-grab": {
-      "command": "npx",
-      "args": ["@point-grab/mcp-server"]
-    }
-  }
-}`} />
-    </div>
-  </Section>
-
-  <!-- Setup for Cursor -->
-  <Section id="setup-cursor" padding="md">
-    <div class="mx-auto max-w-3xl">
-      <h2 class="text-2xl font-bold">Setup for Cursor</h2>
-      <p class="mt-3 text-text-muted">Add to <code class="text-amber font-mono">.cursor/mcp.json</code>:</p>
-      <CodeBlock class="mt-3" lang="json" filename=".cursor/mcp.json" code={`{
-  "mcpServers": {
-    "point-grab": {
-      "command": "npx",
-      "args": ["@point-grab/mcp-server"]
-    }
-  }
-}`} />
+</div></details>
     </div>
   </Section>
 
@@ -136,10 +138,9 @@ import CodeBlock from "../../components/CodeBlock.astro";
       <h2 class="text-2xl font-bold">Available tools</h2>
 
       <!-- point_grab_search -->
-      <div id="point_grab_search" class="mt-8">
-        <h3 class="text-xl font-semibold">
+      <details id="point_grab_search" class="mt-3"><summary><h3 class="text-xl font-semibold">
           <code class="font-mono text-amber">point_grab_search</code>
-        </h3>
+        </h3></summary><div class="reference-body">
         <p class="mt-2 text-text-muted">Search capture history by text, component name, file path, or framework when your sender includes it.</p>
 
         <div class="mt-4 overflow-x-auto rounded-xl border border-border">
@@ -187,13 +188,13 @@ import CodeBlock from "../../components/CodeBlock.astro";
           </table>
         </div>
 
-        <p class="mt-4 text-sm text-text-faint">Example response:</p>
+        <p class="mt-4 text-sm text-text-faint">Illustrative decoded text payload (not a recorded result). MCP returns this JSON in content[0].text plus resource links; total counts returned results after limit, not all matching rows:</p>
         <CodeBlock class="mt-2" lang="json" code={`{
   "total": 1,
   "results": [
     {
       "id": "1714200000000-abc123",
-      "timestamp": "2025-04-27T12:00:00.000Z",
+      "timestamp": "2024-04-27T06:40:00.000Z",
       "snippet": "<div class=\\"user-card\\">\\n  <h3>Jane Doe</h3>\\n</div>\\nin UserCard at src/components/UserCard.tsx:18",
       "context": {
         "componentName": "UserCard",
@@ -208,18 +209,18 @@ import CodeBlock from "../../components/CodeBlock.astro";
           { "name": "Dashboard", "filePath": "src/pages/Dashboard.tsx", "line": 42, "column": null },
           { "name": "App", "filePath": "src/App.tsx", "line": 7, "column": null }
         ],
-        "framework": null
+        "framework": null,
+        "sessionId": null
       }
     }
   ]
 }`} />
-      </div>
+      </div></details>
 
       <!-- point_grab_recent -->
-      <div id="point_grab_recent" class="mt-12">
-        <h3 class="text-xl font-semibold">
+      <details id="point_grab_recent" class="mt-3"><summary><h3 class="text-xl font-semibold">
           <code class="font-mono text-amber">point_grab_recent</code>
-        </h3>
+        </h3></summary><div class="reference-body">
         <p class="mt-2 text-text-muted">Get the N most recent captures.</p>
 
         <div class="mt-4 overflow-x-auto rounded-xl border border-border">
@@ -244,13 +245,12 @@ import CodeBlock from "../../components/CodeBlock.astro";
         </div>
 
         <p class="mt-3 text-sm text-text-faint">Returns the same response shape as <code class="text-amber font-mono">point_grab_search</code>.</p>
-      </div>
+      </div></details>
 
       <!-- point_grab_get -->
-      <div id="point_grab_get" class="mt-12">
-        <h3 class="text-xl font-semibold">
+      <details id="point_grab_get" class="mt-3"><summary><h3 class="text-xl font-semibold">
           <code class="font-mono text-amber">point_grab_get</code>
-        </h3>
+        </h3></summary><div class="reference-body">
         <p class="mt-2 text-text-muted">Get a specific capture by ID.</p>
 
         <div class="mt-4 overflow-x-auto rounded-xl border border-border">
@@ -274,15 +274,14 @@ import CodeBlock from "../../components/CodeBlock.astro";
           </table>
         </div>
 
-        <p class="mt-3 text-sm text-text-faint">Returns a single entry object (same shape as entries in <code class="text-amber font-mono">point_grab_search</code> results). Throws if ID not found.</p>
-      </div>
+        <p class="mt-3 text-sm text-text-faint">Returns a single entry as MCP text content plus resource links. Screenshot metadata omits base64; an additional image/png image block carries the PNG. Missing IDs return an MCP tool error.</p>
+      </div></details>
 
       <!-- point_grab_stats -->
-      <div id="point_grab_stats" class="mt-12">
-        <h3 class="text-xl font-semibold">
+      <details id="point_grab_stats" class="mt-3"><summary><h3 class="text-xl font-semibold">
           <code class="font-mono text-amber">point_grab_stats</code>
-        </h3>
-        <p class="mt-2 text-text-muted">Get summary statistics about capture history. No parameters.</p>
+        </h3></summary><div class="reference-body">
+        <p class="mt-2 text-text-muted">Get summary statistics about capture history. No parameters. Illustrative decoded text payload below, not a recorded result:</p>
 
         <CodeBlock class="mt-4" lang="json" code={`{
   "totalGrabs": 47,
@@ -299,14 +298,13 @@ import CodeBlock from "../../components/CodeBlock.astro";
   },
   "mostRecentGrab": "2025-04-27T12:00:00.000Z"
 }`} />
-      </div>
+      </div></details>
 
       <!-- point_grab_frameworks -->
-      <div id="point_grab_frameworks" class="mt-12">
-        <h3 class="text-xl font-semibold">
+      <details id="point_grab_frameworks" class="mt-3"><summary><h3 class="text-xl font-semibold">
           <code class="font-mono text-amber">point_grab_frameworks</code>
-        </h3>
-        <p class="mt-2 text-text-muted">Get capture counts grouped by detected framework values present in stored history. No parameters.</p>
+        </h3></summary><div class="reference-body">
+        <p class="mt-2 text-text-muted">Get capture counts grouped by sender-supplied framework, or unknown when absent. The built-in text sender does not supply framework. No parameters. Illustrative decoded text payload:</p>
 
         <CodeBlock class="mt-4" lang="json" code={`{
   "totalGrabs": 47,
@@ -315,14 +313,14 @@ import CodeBlock from "../../components/CodeBlock.astro";
     "angular": 9
   }
 }`} />
-      </div>
+      </div></details>
     </div>
   </Section>
 
   <!-- Configuration -->
   <Section id="configuration" padding="md">
     <div class="mx-auto max-w-3xl">
-      <h2 class="text-2xl font-bold">Configuration</h2>
+      <details><summary><h2 class="text-2xl font-bold">Configuration</h2></summary><div class="reference-body">
 
       <h3 class="text-lg font-semibold mt-6">Environment variables</h3>
 
@@ -337,6 +335,16 @@ import CodeBlock from "../../components/CodeBlock.astro";
           </thead>
           <tbody>
             <tr class="border-b border-border/50">
+              <td class="px-4 py-2.5 font-mono text-amber">POINT_GRAB_HOST</td>
+              <td class="px-4 py-2.5 font-mono text-text-faint">127.0.0.1</td>
+              <td class="px-4 py-2.5 text-text-muted">Bind address; do not expose to untrusted networks</td>
+            </tr>
+            <tr class="border-b border-border/50">
+              <td class="px-4 py-2.5 font-mono text-amber">POINT_GRAB_ALLOWED_ORIGINS</td>
+              <td class="px-4 py-2.5 font-mono text-text-faint">empty</td>
+              <td class="px-4 py-2.5 text-text-muted">Comma-separated additional exact trusted Origins</td>
+            </tr>
+            <tr class="border-b border-border/50">
               <td class="px-4 py-2.5 font-mono text-amber">POINT_GRAB_PORT</td>
               <td class="px-4 py-2.5 font-mono text-text-faint">3456</td>
               <td class="px-4 py-2.5 text-text-muted">HTTP port for the webhook listener</td>
@@ -350,7 +358,7 @@ import CodeBlock from "../../components/CodeBlock.astro";
         </table>
       </div>
 
-      <p class="mt-6 text-text-muted">Custom configuration in MCP settings:</p>
+      <p class="mt-6 text-text-muted">Custom configuration in MCP settings (replace the absolute history path). Changing the server port alone breaks the built-in browser pairing: its URL stays localhost:3456. A different destination needs mcpWebhook: false and a custom text/image plugin.</p>
       <CodeBlock class="mt-3" lang="json" filename=".mcp.json" code={`{
   "mcpServers": {
     "point-grab": {
@@ -363,13 +371,14 @@ import CodeBlock from "../../components/CodeBlock.astro";
     }
   }
 }`} />
+</div></details>
     </div>
   </Section>
 
   <!-- Webhook endpoint -->
   <Section id="webhook" padding="md" background="raised">
     <div class="mx-auto max-w-3xl">
-      <h2 class="text-2xl font-bold">Webhook endpoint</h2>
+      <details><summary><h2 class="text-2xl font-bold">Webhook endpoint</h2></summary><div class="reference-body">
       <p class="mt-3 text-text-muted">
         The MCP server listens for incoming captures on two paths (for backward compatibility):
       </p>
@@ -380,18 +389,17 @@ Content-Type: application/json`} />
 
       <h3 class="text-lg font-semibold mt-8">Request body</h3>
       <CodeBlock class="mt-3" lang="json" code={`{
-  "html": "<div>...</div>",           // required
-  "componentName": "UserCard",        // optional/null when unresolved
-  "filePath": "src/UserCard.tsx",     // optional
-  "line": 18,                         // optional
-  "column": null,                     // optional
-  "componentStack": [...],            // optional
-  "selector": "div.user-card",        // optional
-  "cssClasses": ["user-card"],        // optional
-  "framework": "react",               // optional, custom sender only
-  "snippet": "...",                    // optional
-  "computedStyles": {}                 // optional, custom sender only
+  "html": "<div class=\\"user-card\\">Jane Doe</div>",
+  "componentName": null,
+  "filePath": null,
+  "line": null,
+  "column": null,
+  "componentStack": [],
+  "selector": "div.user-card",
+  "cssClasses": ["user-card"],
+  "snippet": "target: div.user-card"
 }`} />
+      <p class="mt-3 text-sm text-text-faint">Only nonempty html is required for text; component/source fields may be null. Custom senders can also provide framework, sessionId and computedStyles. The built-in text sender does not include them. This is an illustrative request, not captured output.</p>
 
       <h3 class="text-lg font-semibold mt-8">Responses</h3>
       <div class="mt-3 overflow-x-auto rounded-xl border border-border">
@@ -416,6 +424,10 @@ Content-Type: application/json`} />
               <td class="px-4 py-2.5 text-text-muted">Body exceeds 4 MiB</td>
             </tr>
             <tr>
+              <td class="px-4 py-2.5 font-mono text-error">403 Forbidden</td>
+              <td class="px-4 py-2.5 text-text-muted">Capture Origin is not allowed</td>
+            </tr>
+            <tr>
               <td class="px-4 py-2.5 font-mono text-error">500 Internal Server Error</td>
               <td class="px-4 py-2.5 text-text-muted">Server error</td>
             </tr>
@@ -428,6 +440,7 @@ Content-Type: application/json`} />
       </p>
       <p class="mt-3 text-sm text-text-faint">Screenshot Send is separate: it awaits a successful image-capable acknowledgement with an ID; failure retains the preview/comment. A 15-second timeout can follow persistence, so retry can duplicate an image. No image clipboard or exactly-once delivery is promised. PNG limits are 2 MiB decoded, 8192 pixels per side and 16,777,216 pixels; comments allow 10,000 UTF-16 units. The MCP get tool returns metadata plus a PNG image block.</p>
       <p class="mt-3 text-sm text-text-faint">The server binds loopback by default. Local/LAN origins are accepted; POINT_GRAB_ALLOWED_ORIGINS adds exact origins. Disallowed capture POSTs return 403; allowed CORS responses reflect the Origin (or * without one). This is not authentication or DNS ownership verification. Server host/port settings do not change the browser plugin's fixed localhost:3456 URL.</p>
+</div></details>
     </div>
   </Section>
 

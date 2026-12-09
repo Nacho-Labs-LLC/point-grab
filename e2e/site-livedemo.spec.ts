@@ -75,7 +75,7 @@ test.describe("site LiveDemo", () => {
 
   test("framework catalog links all seven saved StackBlitz demos and canonical sources", async ({ page }) => {
     const frameworks = ["angular", "react", "vue", "svelte", "web-components", "solid", "vanilla"];
-    const sources = page.getByRole("link", { name: "Demo source", exact: true });
+    const sources = page.getByRole("link", { name: "Demo source", exact: true, includeHidden: true });
     await expect(sources).toHaveCount(frameworks.length);
     expect(await sources.evaluateAll(links => links.map(link => link.getAttribute("href")).sort()))
       .toEqual(frameworks.map(framework => `https://github.com/Nacho-Labs-LLC/point-grab/tree/main/examples/${framework}`).sort());
@@ -86,7 +86,9 @@ test.describe("site LiveDemo", () => {
     };
     await expect(page.locator('#frameworks a[href^="https://stackblitz.com/edit/"]')).toHaveCount(7);
     for (const [name, id] of Object.entries(saved)) {
+      await page.getByRole('tab', { name, exact: true }).click();
       const link = page.getByRole('link', { name: `${name} demo on StackBlitz`, exact: true });
+      await expect(link).toBeVisible();
       await expect(link).toHaveAttribute('href', `https://stackblitz.com/edit/${id}`);
       await expect(link).toHaveAttribute('target', '_blank');
       await expect(link).toHaveAttribute('rel', 'noopener noreferrer');

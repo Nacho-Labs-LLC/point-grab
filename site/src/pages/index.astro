@@ -26,6 +26,16 @@ const DEMO_SOURCES = {
   vanilla: "https://github.com/Nacho-Labs-LLC/point-grab/tree/main/examples/vanilla",
   solid: "https://github.com/Nacho-Labs-LLC/point-grab/tree/main/examples/solid",
 } as const;
+
+const frameworks = [
+  { key: "react", name: "React", icon: "react", adapter: "react", docs: "react" },
+  { key: "angular", name: "Angular", icon: "angular", adapter: "angular", docs: "angular" },
+  { key: "vue", name: "Vue", icon: "vue", adapter: "vue", docs: "vue" },
+  { key: "svelte", name: "Svelte", icon: "svelte", adapter: "svelte", docs: "svelte" },
+  { key: "solid", name: "Solid", icon: null, adapter: "solid", docs: "build-plugins" },
+  { key: "webComponents", name: "Web Components", icon: "webcomponents", adapter: "web-components", docs: "web-components" },
+  { key: "vanilla", name: "Vanilla JS", icon: "html", adapter: null, docs: "vanilla-js" },
+] as const;
 ---
 
 <Base title="point-grab — Point at any element. Grab its full context.">
@@ -79,663 +89,82 @@ const DEMO_SOURCES = {
     </div>
   </section>
 
-  <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-       THE PROBLEM — WITHOUT vs WITH
-       â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
-  <Section id="features" background="raised">
-    <div class="text-center">
-      <Badge variant="amber" class="mb-4">The problem</Badge>
-      <h2 class="text-3xl font-bold md:text-4xl">
-        Your agent is coding blind.
-      </h2>
-      <p class="mx-auto mt-4 max-w-2xl text-lg text-text-muted">
-        You see a broken button. Your agent sees a thousand files. The gap between what you're looking at and what your agent can act on is the bottleneck.
-      </p>
-    </div>
-
-    <div class="mx-auto mt-16 max-w-[var(--width-narrow)]">
-      <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <!-- Without -->
-        <div class="rounded-xl border border-border bg-bg p-6">
-          <div class="mb-4 flex items-center gap-2">
-            <div class="flex h-6 w-6 items-center justify-center rounded bg-error/10 text-error">
-              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </div>
-            <span class="text-xs font-semibold uppercase tracking-wider text-text-faint">Without point-grab</span>
-          </div>
-          <div class="space-y-3 text-sm text-text-muted">
-            <p class="italic">"The submit button in the checkout form is broken — it's the blue one near the bottom"</p>
-            <p class="italic">"Something's wrong with the sidebar, the third item from the top"</p>
-            <p class="italic">"The loading spinner on the dashboard keeps showing"</p>
-          </div>
-          <p class="mt-4 text-xs text-text-faint">Your agent has to guess which file, which component, which element you mean.</p>
+  <Section id="frameworks" background="raised">
+    <div class="mx-auto max-w-5xl">
+      <h2 class="text-3xl font-bold md:text-4xl">Use it in your project.</h2>
+      <p class="mt-3 text-text-muted">Choose your framework. Install the package or try the demo.</p>
+      <div class="mt-8 overflow-hidden rounded-xl border border-border bg-bg" id="framework-installer">
+        <div class="flex flex-wrap gap-1 border-b border-border bg-bg-muted p-2" role="tablist" aria-label="Choose your framework">
+          {frameworks.map((framework, index) => (
+            <button type="button" role="tab" id={`tab-${framework.key}`} aria-controls={`panel-${framework.key}`} aria-selected={index === 0 ? "true" : "false"} tabindex={index === 0 ? 0 : -1} class="framework-tab inline-flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors">
+              {framework.icon && <FrameworkIcon name={framework.icon} size={18} />}
+              {framework.name}
+            </button>
+          ))}
         </div>
-
-        <!-- With -->
-        <div class="rounded-xl border border-point-grab-blue/30 bg-point-grab-blue/5 p-6 shadow-[var(--shadow-glow-blue)]">
-          <div class="mb-4 flex items-center gap-2">
-            <div class="flex h-6 w-6 items-center justify-center rounded bg-point-grab-blue/10 text-point-grab-blue">
-              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-              </svg>
+        {frameworks.map((framework) => {
+          const command = `npm install @point-grab/core${framework.adapter ? ` @point-grab/${framework.adapter}` : ""}`;
+          return (
+            <div role="tabpanel" id={`panel-${framework.key}`} aria-labelledby={`tab-${framework.key}`} tabindex="0" class="framework-install min-w-0 p-5 sm:p-6">
+              <h3 class="mb-5 flex items-center gap-3 text-lg font-semibold text-text-heading">
+                {framework.icon ? <FrameworkIcon name={framework.icon} size={28} /> : <span aria-hidden="true" class="flex h-7 w-7 items-center justify-center rounded bg-point-grab-blue/10 font-bold text-point-grab-blue">S</span>}
+                {framework.name}
+              </h3>
+              <CopyButton text={command} label={command} class="framework-command w-full text-left" />
+              <a href={DEMOS[framework.key]} target="_blank" rel="noopener noreferrer" aria-label={`${framework.name} demo on StackBlitz`} class="stackblitz-demo mt-4 inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-point-grab-blue px-4 py-4 text-base font-semibold text-white transition-all hover:bg-point-grab-blue-bright hover:shadow-[var(--shadow-glow-blue)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-point-grab-blue">
+                <svg aria-hidden="true" class="h-6 w-6 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 3 14h8l-1 8L21 9h-8l1-7L13 2Z" /></svg>
+                Try it on StackBlitz <span aria-hidden="true">↗</span>
+              </a>
+              <div class="mt-3 flex flex-wrap gap-x-6 text-sm">
+                <a href={`/docs/install#${framework.docs}`} class="inline-flex min-h-11 items-center text-text-muted hover:text-text-heading">Setup guide →</a>
+                <a href={DEMO_SOURCES[framework.key]} target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center text-text-muted hover:text-text-heading">Demo source</a>
+              </div>
             </div>
-            <span class="text-xs font-semibold uppercase tracking-wider text-point-grab-blue">With point-grab</span>
-          </div>
-          <pre class="overflow-x-auto rounded-lg bg-bg-muted p-4 text-xs leading-relaxed"><code><span class="text-text-faint">&lt;</span><span class="text-point-grab-blue">button</span> <span class="text-amber">class</span><span class="text-text-faint">=</span><span class="text-success">"btn-primary"</span><span class="text-text-faint">&gt;</span>
-  Submit Order
-<span class="text-text-faint">&lt;/</span><span class="text-point-grab-blue">button</span><span class="text-text-faint">&gt;</span>
-
-<span class="text-text-faint">in</span> <span class="text-[#a78bfa]">SubmitButton</span> <span class="text-text-faint">at</span> <span class="text-text-muted">src/components/SubmitButton.tsx</span><span class="text-text-faint">:</span><span class="text-amber">24</span>
-<span class="text-text-faint">in</span> <span class="text-[#a78bfa]">CheckoutForm</span> <span class="text-text-faint">at</span> <span class="text-text-muted">src/components/CheckoutForm.tsx</span><span class="text-text-faint">:</span><span class="text-amber">8</span></code></pre>
-          <p class="mt-4 text-xs text-point-grab-blue">Exact element, exact file, exact line. No guessing.</p>
-        </div>
+          );
+        })}
       </div>
+      <p class="mt-6 text-sm text-text-muted">Using an AI coding agent? <a href="/docs/mcp" class="text-point-grab-blue hover:underline">Connect the MCP server →</a></p>
     </div>
   </Section>
-
-  <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-       HOW IT WORKS
-       â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
-  <Section>
-    <div class="text-center">
-      <Badge variant="blue" class="mb-4">How it works</Badge>
-      <h2 class="text-3xl font-bold md:text-4xl">
-        Three steps. Zero guesswork.
-      </h2>
-    </div>
-
-    <div class="mt-16 grid gap-8 sm:gap-6 lg:grid-cols-3">
-      <!-- Step 1: Point -->
-      <div class="rounded-xl border border-border bg-bg-raised p-8">
-        <div class="mb-4 flex items-center gap-4">
-          <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-point-grab-blue/10 text-point-grab-blue">
-            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10" />
-              <circle cx="12" cy="12" r="3" />
-              <line x1="12" y1="2" x2="12" y2="6" />
-              <line x1="12" y1="18" x2="12" y2="22" />
-              <line x1="2" y1="12" x2="6" y2="12" />
-              <line x1="18" y1="12" x2="22" y2="12" />
-            </svg>
-          </div>
-          <div>
-            <span class="text-xs font-semibold uppercase tracking-wider text-point-grab-blue">Step 1</span>
-            <h3 class="text-lg font-bold text-text-heading">Point</h3>
-          </div>
-        </div>
-        <p class="text-sm leading-relaxed text-text-muted">
-          Hold <kbd class="rounded border border-border bg-bg-muted px-1 py-0.5 text-[10px] text-text-muted">Ctrl+B</kbd> and hover. A highlight overlay tracks your cursor with the component name in a floating label.
-        </p>
-      </div>
-
-      <!-- Step 2: Grab -->
-      <div class="rounded-xl border border-border bg-bg-raised p-8">
-        <div class="mb-4 flex items-center gap-4">
-          <div class="flex h-10 w-10 items-center justify-content rounded-lg bg-point-grab-blue/10 text-point-grab-blue">
-            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-            </svg>
-          </div>
-          <div>
-            <span class="text-xs font-semibold uppercase tracking-wider text-point-grab-blue">Step 2</span>
-            <h3 class="text-lg font-bold text-text-heading">Grab</h3>
-          </div>
-        </div>
-        <p class="text-sm leading-relaxed text-text-muted">
-          Click to open Add comment. Accept a note to copy the combined prompt, then End Capture &amp; Copy to finish. Context includes cleaned HTML, a selector and available component/source hints; unknown locations are not invented.
-        </p>
-      </div>
-
-      <!-- Step 3: Ship -->
-      <div class="rounded-xl border border-border bg-bg-raised p-8">
-        <div class="mb-4 flex items-center gap-4">
-          <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-point-grab-blue/10 text-point-grab-blue">
-            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path d="M22 2L11 13" />
-              <path d="M22 2L15 22l-4-9-9-4z" />
-            </svg>
-          </div>
-          <div>
-            <span class="text-xs font-semibold uppercase tracking-wider text-point-grab-blue">Step 3</span>
-            <h3 class="text-lg font-bold text-text-heading">Ship</h3>
-          </div>
-        </div>
-        <p class="text-sm leading-relaxed text-text-muted">
-          Paste into Claude Code, Cursor, or Windsurf. Or connect the MCP server and let your agent query grabs directly — no paste needed.
-        </p>
-      </div>
-    </div>
-  </Section>
-
-  <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-       COMMENT MODE — THE KILLER FEATURE
-       â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
-  <Section id="comment-mode" background="raised">
-    <div class="text-center">
-      <Badge variant="amber" class="mb-4">Comment mode</Badge>
-      <h2 class="text-3xl font-bold md:text-4xl">
-        Review multiple elements. Confirm once. Paste one perfect prompt.
-      </h2>
-      <p class="mx-auto mt-4 max-w-2xl text-lg text-text-muted">
-        Start capture, hover an element, and click to open its comment box immediately. Accept a note or Skip, keep reviewing more targets, then choose <em>End Capture &amp; Copy</em> to finish with one AI-ready batch.
-      </p>
-    </div>
-
-    <div class="mx-auto mt-16 max-w-[var(--width-narrow)]">
-      <!-- Before / After comparison -->
-      <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <!-- Without comment -->
-        <div class="rounded-xl border border-border bg-bg p-5">
-          <div class="mb-3 flex items-center gap-2">
-            <div class="flex h-6 w-6 items-center justify-center rounded bg-bg-muted text-text-faint">
-              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-              </svg>
-            </div>
-            <span class="text-xs font-semibold uppercase tracking-wider text-text-faint">Standard grab</span>
-          </div>
-          <pre class="overflow-x-auto rounded-lg bg-bg-muted p-4 text-xs leading-relaxed"><code><span class="text-text-faint">target:</span> button.btn-primary
-<span class="text-text-faint">source:</span> <span class="text-text-muted">src/components/SubmitButton.tsx:24</span>
-<span class="text-text-faint">via:</span> <span class="text-[#a78bfa]">SubmitButton</span>
-<span class="text-point-grab-blue">&lt;button class="btn-primary"&gt;Submit Order&lt;/button&gt;</span></code></pre>
-          <p class="mt-3 text-xs text-text-faint">Your agent has the element — but not your intent.</p>
-        </div>
-
-        <!-- With comment -->
-        <div class="rounded-xl border border-amber/30 bg-amber/5 p-5 shadow-[var(--shadow-glow-amber)]">
-          <div class="mb-3 flex items-center gap-2">
-            <div class="flex h-6 w-6 items-center justify-center rounded bg-amber/10 text-amber">
-              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-              </svg>
-            </div>
-            <span class="text-xs font-semibold uppercase tracking-wider text-amber">With comment</span>
-          </div>
-          <pre class="overflow-x-auto rounded-lg bg-bg-muted p-4 text-xs leading-relaxed"><code><span class="text-amber">#1 Disable this button while the
-form is submitting and show a spinner</span>
-<span class="text-text-faint">target:</span> button.btn-primary
-<span class="text-text-faint">source:</span> <span class="text-text-muted">src/components/SubmitButton.tsx:24</span>
-<span class="text-text-faint">via:</span> <span class="text-[#a78bfa]">SubmitButton</span>
-<span class="text-point-grab-blue">&lt;button class="btn-primary"&gt;Submit Order&lt;/button&gt;</span></code></pre>
-          <p class="mt-3 text-xs text-amber">Your agent knows exactly what you want changed.</p>
-        </div>
-      </div>
-
-      <!-- How it flows -->
-      <div class="mt-12 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div class="flex items-start gap-3 rounded-lg border border-border bg-bg p-4">
-          <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-point-grab-blue/10 text-xs font-bold text-point-grab-blue">1</div>
-          <div>
-            <div class="text-sm font-medium text-text-heading">Grab the first target</div>
-            <p class="mt-1 text-xs text-text-faint">Start capture, hover, and click. The comment box opens immediately.</p>
-          </div>
-        </div>
-        <div class="flex items-start gap-3 rounded-lg border border-border bg-bg p-4">
-          <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-point-grab-blue/10 text-xs font-bold text-point-grab-blue">2</div>
-          <div>
-            <div class="text-sm font-medium text-text-heading">Write the feedback</div>
-            <p class="mt-1 text-xs text-text-faint">Be specific: what should change, what feels broken, what the agent should do.</p>
-          </div>
-        </div>
-        <div class="flex items-start gap-3 rounded-lg border border-border bg-bg p-4">
-          <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-point-grab-blue/10 text-xs font-bold text-point-grab-blue">3</div>
-          <div>
-            <div class="text-sm font-medium text-text-heading">Keep reviewing</div>
-            <p class="mt-1 text-xs text-text-faint">Comment on the next element, then the next one — animations, popovers, nested controls, whatever matters.</p>
-          </div>
-        </div>
-        <div class="flex items-start gap-3 rounded-lg border border-border bg-bg p-4">
-          <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-point-grab-blue/10 text-xs font-bold text-point-grab-blue">4</div>
-          <div>
-            <div class="text-sm font-medium text-text-heading">End Capture &amp; Copy</div>
-            <p class="mt-1 text-xs text-text-faint">Accepted notes update your clipboard as you work. End capture to finalize the batch. Text forwarding is best-effort, not remote acknowledgement; screenshot Send separately waits for image acknowledgement and retains failed work. A timeout may follow persistence, so retry can duplicate an image.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </Section>
-
-  <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-       WHAT YOUR AGENT SEES
-       â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
-  <Section>
-    <div class="text-center">
-      <Badge variant="amber" class="mb-4">Output</Badge>
-      <h2 class="text-3xl font-bold md:text-4xl">
-        Everything your agent needs. Nothing it doesn't.
-      </h2>
-    </div>
-
-    <div class="mx-auto mt-16 max-w-[var(--width-narrow)]">
-      <!-- Code block showing point-grab output -->
-      <div class="group relative overflow-hidden rounded-xl border border-border bg-bg-muted">
-        <div class="flex items-center justify-between border-b border-border px-4 py-2.5">
-          <div class="flex items-center gap-2 text-xs text-text-faint">
-            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-            </svg>
-            <span>point-grab output</span>
-          </div>
-          <span class="rounded border border-border px-2 py-0.5 text-[10px] text-text-faint">clipboard</span>
-        </div>
-        <pre class="overflow-x-auto p-6 text-sm leading-relaxed"><code><span class="text-text-faint">&lt;</span><span class="text-point-grab-blue">button</span> <span class="text-amber">class</span><span class="text-text-faint">=</span><span class="text-success">"btn-primary"</span> <span class="text-amber">disabled</span><span class="text-text-faint">&gt;</span>
-  Submit Order
-<span class="text-text-faint">&lt;/</span><span class="text-point-grab-blue">button</span><span class="text-text-faint">&gt;</span>
-
-<span class="text-text-muted">in</span> <span class="text-[#a78bfa]">SubmitButton</span> <span class="text-text-muted">at</span> <span class="text-text">src/components/checkout/SubmitButton.tsx</span><span class="text-text-faint">:</span><span class="text-amber">24</span>
-<span class="text-text-muted">in</span> <span class="text-[#a78bfa]">CheckoutForm</span> <span class="text-text-muted">at</span> <span class="text-text">src/components/checkout/CheckoutForm.tsx</span><span class="text-text-faint">:</span><span class="text-amber">8</span>
-<span class="text-text-muted">in</span> <span class="text-[#a78bfa]">App</span> <span class="text-text-muted">at</span> <span class="text-text">src/App.tsx</span><span class="text-text-faint">:</span><span class="text-amber">3</span></code></pre>
-      </div>
-
-      <!-- Annotations -->
-      <div class="mt-8 grid gap-4 sm:grid-cols-3">
-        <div class="rounded-lg border border-border bg-bg p-4">
-          <div class="mb-1 text-xs font-semibold uppercase tracking-wider text-point-grab-blue">Cleaned HTML</div>
-          <p class="text-sm text-text-muted">Framework attributes stripped automatically. <code class="text-text-faint">_nghost-*</code>, <code class="text-text-faint">data-v-*</code>, <code class="text-text-faint">data-reactid</code> — gone.</p>
-        </div>
-        <div class="rounded-lg border border-border bg-bg p-4">
-          <div class="mb-1 text-xs font-semibold uppercase tracking-wider text-[#a78bfa]">Component + Source</div>
-          <p class="text-sm text-text-muted">Component name and exact source file with line number. Your agent opens the right file on the first try.</p>
-        </div>
-        <div class="rounded-lg border border-border bg-bg p-4">
-          <div class="mb-1 text-xs font-semibold uppercase tracking-wider text-amber">Ancestor Chain</div>
-          <p class="text-sm text-text-muted">Full component stack from target to root. Your agent understands where the element lives in the tree.</p>
-        </div>
-      </div>
-    </div>
-  </Section>
-
-  <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-       MCP INTEGRATION
-       â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
-  <Section id="mcp" background="raised">
-    <div class="text-center">
-      <Badge variant="amber" class="mb-4">MCP Integration</Badge>
-      <h2 class="text-3xl font-bold md:text-4xl">
-        Your agent queries. You don't paste.
-      </h2>
-      <p class="mx-auto mt-4 max-w-2xl text-lg text-text-muted">
-        Connect the MCP server and every grab is instantly searchable by your AI agent. Claude Code, Cursor, Windsurf — anything that speaks MCP.
-      </p>
-    </div>
-
-    <div class="mx-auto mt-16 max-w-[var(--width-narrow)]">
-      <!-- Setup snippet -->
-      <div class="mb-8 overflow-hidden rounded-xl border border-border bg-bg-muted">
-        <div class="border-b border-border px-4 py-2.5">
-          <span class="text-xs text-text-faint">terminal</span>
-        </div>
-        <pre class="overflow-x-auto p-4 text-sm"><code><span class="text-text-faint">$</span> <span class="text-text">claude mcp add point-grab -- npx @point-grab/mcp-server</span></code></pre>
-      </div>
-
-      <div class="grid gap-3">
-        <div class="flex items-start gap-4 rounded-lg border border-border bg-bg p-4">
-          <code class="shrink-0 rounded bg-bg-muted px-2 py-1 text-sm text-point-grab-blue">point_grab_search</code>
-          <p class="text-sm text-text-muted">"Find the button I just clicked" — search by text, component, file, or framework when your sender includes it</p>
-        </div>
-        <div class="flex items-start gap-4 rounded-lg border border-border bg-bg p-4">
-          <code class="shrink-0 rounded bg-bg-muted px-2 py-1 text-sm text-point-grab-blue">point_grab_recent</code>
-          <p class="text-sm text-text-muted">Get the latest grabs from your session — your agent sees what you just pointed at</p>
-        </div>
-        <div class="flex items-start gap-4 rounded-lg border border-border bg-bg p-4">
-          <code class="shrink-0 rounded bg-bg-muted px-2 py-1 text-sm text-point-grab-blue">point_grab_get</code>
-          <p class="text-sm text-text-muted">Full context for a specific grab — HTML, selector, component stack, source location</p>
-        </div>
-        <div class="flex items-start gap-4 rounded-lg border border-border bg-bg p-4">
-          <code class="shrink-0 rounded bg-bg-muted px-2 py-1 text-sm text-point-grab-blue">point_grab_stats</code>
-          <p class="text-sm text-text-muted">Session stats — total grabs, unique components, unique files, plus framework breakdown when stored history includes it</p>
-        </div>
-      </div>
-
-      <div class="mt-8 text-center">
-        <a
-          href="/docs/mcp"
-          class="inline-flex items-center gap-2 text-sm font-medium text-point-grab-blue transition-colors hover:text-point-grab-blue-bright"
-        >
-          Read the MCP guide
-          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7" />
-          </svg>
-        </a>
-      </div>
-    </div>
-  </Section>
-
-  <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-       FRAMEWORK SHOWCASE
-       â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
-  <Section id="frameworks">
-    <div class="text-center">
-      <Badge variant="blue" class="mb-4">Frameworks</Badge>
-      <h2 class="text-3xl font-bold md:text-4xl">
-        Every framework. One tool.
-      </h2>
-      <p class="mx-auto mt-4 max-w-2xl text-lg text-text-muted">
-        Framework adapters add rich metadata — component names, source file paths, ancestor chains — on top of the core inspector. Or skip the adapter and use the core package anywhere.
-      </p>
-    </div>
-
-    <div class="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <!-- Angular -->
-      <div class="group rounded-xl border border-border bg-bg-raised p-6 transition-all hover:border-border-bright hover:shadow-[var(--shadow-glow-blue)]">
-        <div class="mb-4 flex items-center gap-3">
-          <FrameworkIcon name="angular" size={36} />
-          <div>
-            <h3 class="font-semibold text-text-heading">Angular</h3>
-            <code class="text-xs text-text-faint">@point-grab/angular</code>
-          </div>
-        </div>
-        <p class="text-sm leading-relaxed text-text-muted">
-          Reads the component tree via <code class="text-text-faint">window.ng</code> for component names and ancestry. Source locations are available when mappings are supplied.
-        </p>
-        <div class="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium">
-          <a href={DEMOS.angular} target="_blank" rel="noopener noreferrer" aria-label="Angular demo on StackBlitz" class="inline-flex min-h-11 items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">Open in StackBlitz →</a>
-          <a href={DEMO_SOURCES.angular} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">
-            Demo source
-          </a>
-          <a href="/docs/install#angular" class="inline-flex items-center gap-1 text-text-faint transition-colors hover:text-text-heading">
-            Install docs →
-          </a>
-        </div>
-      </div>
-
-      <!-- React -->
-      <div class="group rounded-xl border border-border bg-bg-raised p-6 transition-all hover:border-border-bright hover:shadow-[var(--shadow-glow-blue)]">
-        <div class="mb-4 flex items-center gap-3">
-          <FrameworkIcon name="react" size={36} />
-          <div>
-            <h3 class="font-semibold text-text-heading">React</h3>
-            <code class="text-xs text-text-faint">@point-grab/react</code>
-          </div>
-        </div>
-        <p class="text-sm leading-relaxed text-text-muted">
-          Walks the fiber tree via <code class="text-text-faint">__reactFiber$</code> for component names and <code class="text-text-faint">_debugSource</code> for file paths with line numbers.
-        </p>
-        <div class="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium">
-          <a href={DEMOS.react} target="_blank" rel="noopener noreferrer" aria-label="React demo on StackBlitz" class="inline-flex min-h-11 items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">Open in StackBlitz →</a>
-          <a href={DEMO_SOURCES.react} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">
-            Demo source
-          </a>
-        </div>
-      </div>
-
-      <!-- Vue -->
-      <div class="group rounded-xl border border-border bg-bg-raised p-6 transition-all hover:border-border-bright hover:shadow-[var(--shadow-glow-blue)]">
-        <div class="mb-4 flex items-center gap-3">
-          <FrameworkIcon name="vue" size={36} />
-          <div>
-            <h3 class="font-semibold text-text-heading">Vue</h3>
-            <code class="text-xs text-text-faint">@point-grab/vue</code>
-          </div>
-        </div>
-        <p class="text-sm leading-relaxed text-text-muted">
-          Traverses the Vue instance tree, resolving SFC file paths and stripping <code class="text-text-faint">data-v-*</code> scoped hashes.
-        </p>
-        <div class="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium">
-          <a href={DEMOS.vue} target="_blank" rel="noopener noreferrer" aria-label="Vue demo on StackBlitz" class="inline-flex min-h-11 items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">Open in StackBlitz →</a>
-          <a href={DEMO_SOURCES.vue} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">
-            Demo source
-          </a>
-        </div>
-      </div>
-
-      <!-- Svelte -->
-      <div class="group rounded-xl border border-border bg-bg-raised p-6 transition-all hover:border-border-bright hover:shadow-[var(--shadow-glow-blue)]">
-        <div class="mb-4 flex items-center gap-3">
-          <FrameworkIcon name="svelte" size={36} />
-          <div>
-            <h3 class="font-semibold text-text-heading">Svelte</h3>
-            <code class="text-xs text-text-faint">@point-grab/svelte</code>
-          </div>
-        </div>
-        <p class="text-sm leading-relaxed text-text-muted">
-          Reads <code class="text-text-faint">__svelte_meta</code> for component boundaries and <code class="text-text-faint">loc</code> for source mappings.
-        </p>
-        <div class="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium">
-          <a href={DEMOS.svelte} target="_blank" rel="noopener noreferrer" aria-label="Svelte demo on StackBlitz" class="inline-flex min-h-11 items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">Open in StackBlitz →</a>
-          <a href={DEMO_SOURCES.svelte} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">
-            Demo source
-          </a>
-        </div>
-      </div>
-
-      <!-- Web Components -->
-      <div class="group rounded-xl border border-border bg-bg-raised p-6 transition-all hover:border-border-bright hover:shadow-[var(--shadow-glow-blue)]">
-        <div class="mb-4 flex items-center gap-3">
-          <FrameworkIcon name="webcomponents" size={36} />
-          <div>
-            <h3 class="font-semibold text-text-heading">Web Components</h3>
-            <code class="text-xs text-text-faint">@point-grab/web-components</code>
-          </div>
-        </div>
-        <p class="text-sm leading-relaxed text-text-muted">
-          Pierces Shadow DOM boundaries and maps custom element tags back to their class definitions.
-        </p>
-        <div class="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium">
-          <a href={DEMOS.webComponents} target="_blank" rel="noopener noreferrer" aria-label="Web Components demo on StackBlitz" class="inline-flex min-h-11 items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">Open in StackBlitz →</a>
-          <a href={DEMO_SOURCES.webComponents} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">
-            Demo source
-          </a>
-        </div>
-      </div>
-
-      <!-- Solid -->
-      <div class="group rounded-xl border border-border bg-bg-raised p-6 transition-all hover:border-border-bright hover:shadow-[var(--shadow-glow-blue)]">
-        <div class="mb-4 flex items-center gap-3">
-          <span aria-hidden="true" class="flex h-9 w-9 items-center justify-center rounded-lg bg-point-grab-blue/10 text-xl font-bold text-point-grab-blue">S</span>
-          <div>
-            <h3 class="font-semibold text-text-heading">Solid</h3>
-            <code class="text-xs text-text-faint">@point-grab/solid</code>
-          </div>
-        </div>
-        <p class="text-sm leading-relaxed text-text-muted">
-          Uses build-time JSX instrumentation for component and source context, alongside native signals and control flow.
-        </p>
-        <div class="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium">
-          <a href={DEMOS.solid} target="_blank" rel="noopener noreferrer" aria-label="Solid demo on StackBlitz" class="inline-flex min-h-11 items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">Open in StackBlitz →</a>
-          <a href={DEMO_SOURCES.solid} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">
-            Demo source
-          </a>
-        </div>
-      </div>
-
-      <!-- Vanilla JS -->
-      <div class="group rounded-xl border border-border bg-bg-raised p-6 transition-all hover:border-border-bright hover:shadow-[var(--shadow-glow-blue)]">
-        <div class="mb-4 flex items-center gap-3">
-          <FrameworkIcon name="html" size={36} />
-          <div>
-            <h3 class="font-semibold text-text-heading">Vanilla JS</h3>
-            <code class="text-xs text-text-faint">@point-grab/core</code>
-          </div>
-        </div>
-        <p class="text-sm leading-relaxed text-text-muted">
-          Pure DOM inspection with CSS selector generation. Zero dependencies, works in any page.
-        </p>
-        <div class="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium">
-          <a href={DEMOS.vanilla} target="_blank" rel="noopener noreferrer" aria-label="Vanilla JS demo on StackBlitz" class="inline-flex min-h-11 items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">Open in StackBlitz →</a>
-          <a href={DEMO_SOURCES.vanilla} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-point-grab-blue transition-colors hover:text-point-grab-blue-bright">
-            Demo source
-          </a>
-        </div>
-      </div>
-    </div>
-  </Section>
-
-  <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-       QUICK START
-       â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
-  <Section background="raised">
-    <div class="text-center">
-      <Badge variant="blue" class="mb-4">Quick start</Badge>
-      <h2 class="text-3xl font-bold md:text-4xl">
-        Up and running in 30 seconds.
-      </h2>
-    </div>
-
-    <div class="mx-auto mt-16 max-w-[var(--width-narrow)]">
-      <!-- Tab buttons -->
-      <div class="flex flex-wrap gap-1 rounded-lg border border-border bg-bg p-1" role="tablist" id="framework-tabs">
-        <button role="tab" aria-selected="true" data-tab="vanilla" class="tab-btn rounded-md bg-bg-muted px-3 py-1.5 text-sm font-medium text-text-heading transition-colors">Vanilla</button>
-        <button role="tab" aria-selected="false" data-tab="react" class="tab-btn rounded-md px-3 py-1.5 text-sm font-medium text-text-faint transition-colors hover:text-text-muted">React</button>
-        <button role="tab" aria-selected="false" data-tab="angular" class="tab-btn rounded-md px-3 py-1.5 text-sm font-medium text-text-faint transition-colors hover:text-text-muted">Angular</button>
-        <button role="tab" aria-selected="false" data-tab="vue" class="tab-btn rounded-md px-3 py-1.5 text-sm font-medium text-text-faint transition-colors hover:text-text-muted">Vue</button>
-        <button role="tab" aria-selected="false" data-tab="svelte" class="tab-btn rounded-md px-3 py-1.5 text-sm font-medium text-text-faint transition-colors hover:text-text-muted">Svelte</button>
-      </div>
-
-      <!-- Tab panels -->
-      <div class="mt-4">
-        <!-- Vanilla -->
-        <div id="panel-vanilla" class="tab-panel" role="tabpanel">
-          <div class="overflow-hidden rounded-xl border border-border bg-bg-muted">
-            <div class="border-b border-border px-4 py-2.5">
-              <span class="text-xs text-text-faint">index.html</span>
-            </div>
-            <pre class="overflow-x-auto p-6 text-sm leading-relaxed"><code><span class="text-text-faint">&lt;</span><span class="text-point-grab-blue">script</span> <span class="text-amber">src</span><span class="text-text-faint">=</span><span class="text-success">"https://unpkg.com/@point-grab/core/global"</span><span class="text-text-faint">&gt;&lt;/</span><span class="text-point-grab-blue">script</span><span class="text-text-faint">&gt;</span>
-<span class="text-text-faint">&lt;</span><span class="text-point-grab-blue">script</span><span class="text-text-faint">&gt;</span>
-  <span class="text-text">PointGrab</span><span class="text-text-faint">.</span><span class="text-point-grab-blue">init</span><span class="text-text-faint">();</span>
-<span class="text-text-faint">&lt;/</span><span class="text-point-grab-blue">script</span><span class="text-text-faint">&gt;</span></code></pre>
-          </div>
-          <p class="mt-3 text-xs text-text-faint">Load the IIFE bundle, call <code class="text-text-heading">PointGrab.init()</code>, then hold <kbd class="rounded border border-border bg-bg-muted px-1 py-0.5 text-[10px] text-text-muted">Ctrl+B</kbd> and hover.</p>
-        </div>
-
-        <!-- React -->
-        <div id="panel-react" class="tab-panel hidden" role="tabpanel">
-          <div class="overflow-hidden rounded-xl border border-border bg-bg-muted">
-            <div class="border-b border-border px-4 py-2.5">
-              <span class="text-xs text-text-faint">terminal</span>
-            </div>
-            <pre class="overflow-x-auto border-b border-border p-4 text-sm"><code><span class="text-text-faint">$</span> <span class="text-text">npm install @point-grab/core @point-grab/react</span></code></pre>
-            <div class="border-b border-border px-4 py-2.5">
-              <span class="text-xs text-text-faint">App.tsx</span>
-            </div>
-            <pre class="overflow-x-auto p-6 text-sm leading-relaxed"><code><span class="text-[#a78bfa]">import</span> <span class="text-text-faint">&#123;</span> <span class="text-text">usePointGrab</span> <span class="text-text-faint">&#125;</span> <span class="text-[#a78bfa]">from</span> <span class="text-success">'@point-grab/react'</span>
-
-<span class="text-[#a78bfa]">function</span> <span class="text-point-grab-blue">App</span><span class="text-text-faint">() &#123;</span>
-  <span class="text-point-grab-blue">usePointGrab</span><span class="text-text-faint">()</span>
-  <span class="text-[#a78bfa]">return</span> <span class="text-text-faint">&lt;</span><span class="text-point-grab-blue">div</span><span class="text-text-faint">&gt;</span><span class="text-text">...</span><span class="text-text-faint">&lt;/</span><span class="text-point-grab-blue">div</span><span class="text-text-faint">&gt;</span>
-<span class="text-text-faint">&#125;</span></code></pre>
-          </div>
-        </div>
-
-        <!-- Angular -->
-        <div id="panel-angular" class="tab-panel hidden" role="tabpanel">
-          <div class="overflow-hidden rounded-xl border border-border bg-bg-muted">
-            <div class="border-b border-border px-4 py-2.5">
-              <span class="text-xs text-text-faint">terminal</span>
-            </div>
-            <pre class="overflow-x-auto border-b border-border p-4 text-sm"><code><span class="text-text-faint">$</span> <span class="text-text">npm install @point-grab/core @point-grab/angular</span></code></pre>
-            <div class="border-b border-border px-4 py-2.5">
-              <span class="text-xs text-text-faint">main.ts</span>
-            </div>
-            <pre class="overflow-x-auto p-6 text-sm leading-relaxed"><code><span class="text-[#a78bfa]">import</span> <span class="text-text-faint">&#123;</span> <span class="text-text">bootstrapApplication</span> <span class="text-text-faint">&#125;</span> <span class="text-[#a78bfa]">from</span> <span class="text-success">'@angular/platform-browser'</span>
-<span class="text-[#a78bfa]">import</span> <span class="text-text-faint">&#123;</span> <span class="text-text">initPointGrabAngular</span> <span class="text-text-faint">&#125;</span> <span class="text-[#a78bfa]">from</span> <span class="text-success">'@point-grab/angular'</span>
-<span class="text-[#a78bfa]">import</span> <span class="text-text-faint">&#123;</span> <span class="text-text">appConfig</span> <span class="text-text-faint">&#125;</span> <span class="text-[#a78bfa]">from</span> <span class="text-success">'./app/app.config'</span>
-<span class="text-[#a78bfa]">import</span> <span class="text-text-faint">&#123;</span> <span class="text-text">App</span> <span class="text-text-faint">&#125;</span> <span class="text-[#a78bfa]">from</span> <span class="text-success">'./app/app'</span>
-
-<span class="text-text">initPointGrabAngular</span><span class="text-text-faint">(&#123;</span> <span class="text-text">activationMode</span><span class="text-text-faint">:</span> <span class="text-success">'hold'</span><span class="text-text-faint">,</span> <span class="text-text">devOnly</span><span class="text-text-faint">:</span> <span class="text-text">false</span> <span class="text-text-faint">&#125;)</span>
-<span class="text-text">bootstrapApplication</span><span class="text-text-faint">(</span><span class="text-text">App</span><span class="text-text-faint">,</span> <span class="text-text">appConfig</span><span class="text-text-faint">).catch((</span><span class="text-text">err</span><span class="text-text-faint">) =&gt; console.error(</span><span class="text-text">err</span><span class="text-text-faint">))</span></code></pre>
-          </div>
-        </div>
-
-        <!-- Vue -->
-        <div id="panel-vue" class="tab-panel hidden" role="tabpanel">
-          <div class="overflow-hidden rounded-xl border border-border bg-bg-muted">
-            <div class="border-b border-border px-4 py-2.5">
-              <span class="text-xs text-text-faint">terminal</span>
-            </div>
-            <pre class="overflow-x-auto border-b border-border p-4 text-sm"><code><span class="text-text-faint">$</span> <span class="text-text">npm install @point-grab/core @point-grab/vue</span></code></pre>
-            <div class="border-b border-border px-4 py-2.5">
-              <span class="text-xs text-text-faint">main.ts</span>
-            </div>
-            <pre class="overflow-x-auto p-6 text-sm leading-relaxed"><code><span class="text-[#a78bfa]">import</span> <span class="text-text-faint">&#123;</span> <span class="text-text">PointGrabPlugin</span> <span class="text-text-faint">&#125;</span> <span class="text-[#a78bfa]">from</span> <span class="text-success">'@point-grab/vue'</span>
-
-<span class="text-text">app</span><span class="text-text-faint">.</span><span class="text-point-grab-blue">use</span><span class="text-text-faint">(</span><span class="text-text">PointGrabPlugin</span><span class="text-text-faint">)</span>
-<span class="text-text">app</span><span class="text-text-faint">.</span><span class="text-point-grab-blue">mount</span><span class="text-text-faint">(</span><span class="text-success">'#app'</span><span class="text-text-faint">)</span></code></pre>
-          </div>
-        </div>
-
-        <!-- Svelte -->
-        <div id="panel-svelte" class="tab-panel hidden" role="tabpanel">
-          <div class="overflow-hidden rounded-xl border border-border bg-bg-muted">
-            <div class="border-b border-border px-4 py-2.5">
-              <span class="text-xs text-text-faint">terminal</span>
-            </div>
-            <pre class="overflow-x-auto border-b border-border p-4 text-sm"><code><span class="text-text-faint">$</span> <span class="text-text">npm install @point-grab/core @point-grab/svelte</span></code></pre>
-            <div class="border-b border-border px-4 py-2.5">
-              <span class="text-xs text-text-faint">+layout.svelte</span>
-            </div>
-            <pre class="overflow-x-auto p-6 text-sm leading-relaxed"><code><span class="text-text-faint">&lt;</span><span class="text-point-grab-blue">script</span><span class="text-text-faint">&gt;</span>
-  <span class="text-[#a78bfa]">import</span> <span class="text-text-faint">&#123;</span> <span class="text-text">pointGrab</span> <span class="text-text-faint">&#125;</span> <span class="text-[#a78bfa]">from</span> <span class="text-success">'@point-grab/svelte'</span>
-<span class="text-text-faint">&lt;/</span><span class="text-point-grab-blue">script</span><span class="text-text-faint">&gt;</span>
-
-<span class="text-text-faint">&lt;</span><span class="text-point-grab-blue">div</span> <span class="text-[#a78bfa]">use</span><span class="text-text-faint">:</span><span class="text-point-grab-blue">pointGrab</span><span class="text-text-faint">&gt;</span>
-  <span class="text-text-faint">&lt;</span><span class="text-point-grab-blue">slot</span> <span class="text-text-faint">/&gt;</span>
-<span class="text-text-faint">&lt;/</span><span class="text-point-grab-blue">div</span><span class="text-text-faint">&gt;</span></code></pre>
-          </div>
-        </div>
-      </div>
-    </div>
-  </Section>
-
-  <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
-       FOOTER CTA
-       â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
-  <Section padding="xl" class="border-t border-border/50">
-    <div class="flex flex-col items-center text-center">
-      <h2 class="text-3xl font-bold md:text-4xl lg:text-5xl">
-        Stop describing. Start pointing.
-      </h2>
-      <p class="mx-auto mt-4 max-w-lg text-lg text-text-muted">
-        One package. Every framework. Zero runtime dependencies.
-      </p>
-
-      <div class="mt-10">
-        <CopyButton
-          text="npm install @point-grab/core"
-          label="npm install @point-grab/core"
-          class="shadow-[var(--shadow-glow-blue)] hover:shadow-[var(--shadow-glow-blue-strong)] border-point-grab-blue/50 hover:border-point-grab-blue"
-        />
-      </div>
-
-      <div class="mt-8 flex items-center gap-6">
-        <a href="https://github.com/Nacho-Labs-LLC/point-grab" class="text-sm text-text-faint transition-colors hover:text-text-heading">GitHub</a>
-        <a href="https://npmjs.com/package/@point-grab/core" class="text-sm text-text-faint transition-colors hover:text-text-heading">npm</a>
-        <a href="/docs/install" class="text-sm text-text-faint transition-colors hover:text-text-heading">Docs</a>
-      </div>
-    </div>
-  </Section>
+  <noscript><style>#framework-installer [role="tablist"] { display: none; }</style></noscript>
 </Base>
+<style>
+  .framework-install :global(.framework-command) { min-height: 72px; }
+  .framework-install :global(.framework-command > span:nth-child(2)) { min-width: 0; overflow-wrap: anywhere; }
+  .framework-install :global(.framework-command > span:last-child) { flex-shrink: 0; margin-left: auto; }
+</style>
 
 <script>
-  // Framework quick start tabs
-  const tabs = document.querySelectorAll<HTMLButtonElement>('.tab-btn');
-  const panels = document.querySelectorAll<HTMLElement>('.tab-panel');
-
-  tabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
-      const target = tab.dataset.tab;
-
-      tabs.forEach((t) => {
-        t.setAttribute('aria-selected', 'false');
-        t.classList.remove('bg-bg-muted', 'text-text-heading');
-        t.classList.add('text-text-faint');
-      });
-
-      tab.setAttribute('aria-selected', 'true');
-      tab.classList.add('bg-bg-muted', 'text-text-heading');
-      tab.classList.remove('text-text-faint');
-
-      panels.forEach((panel) => {
-        if (panel.id === `panel-${target}`) {
-          panel.classList.remove('hidden');
-        } else {
-          panel.classList.add('hidden');
-        }
-      });
+  const installer = document.getElementById('framework-installer');
+  const tabs = Array.from(installer?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []);
+  const panels = Array.from(installer?.querySelectorAll<HTMLElement>('[role="tabpanel"]') ?? []);
+  function selectTab(tab: HTMLButtonElement) {
+    tabs.forEach((item) => {
+      const selected = item === tab;
+      item.setAttribute('aria-selected', String(selected));
+      item.tabIndex = selected ? 0 : -1;
+    });
+    panels.forEach((panel) => { panel.hidden = panel.id !== tab.getAttribute('aria-controls'); });
+  }
+  if (tabs[0]) selectTab(tabs[0]);
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => selectTab(tab));
+    tab.addEventListener('keydown', (event) => {
+      let next: number;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      selectTab(tabs[next]);
+      tabs[next].focus();
     });
   });
 </script>
+<style>
+  .framework-tab { color: var(--color-text-muted); }
+  .framework-tab:hover { color: var(--color-text-heading); background: var(--color-bg-raised); }
+  .framework-tab[aria-selected="true"] { color: var(--color-point-grab-blue); background: var(--color-bg); box-shadow: inset 0 0 0 1px var(--color-border-bright); }
+  .framework-tab:focus-visible { outline: 2px solid var(--color-point-grab-blue); outline-offset: 2px; }
+</style>

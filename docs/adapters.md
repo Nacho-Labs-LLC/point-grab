@@ -1,360 +1,91 @@
-# Writing Custom Adapters
+# Writing custom adapters
 
-Adapters teach point-grab how to extract component metadata from a specific framework. If your framework isn't covered by the built-in adapters, you can write your own.
+Use a built-in [framework guide](../README.md#framework-guides) when available. A custom adapter supplies metadata to core; it cannot recover source locations your framework never exposes. This guide describes the current checkout, not an implemented Qwik or other third-party integration.
 
-## The Two Function Types
+## The two function types
 
-An adapter implements two resolver functions and registers them with the core engine:
+Import `ComponentResolver` and `SourceResolver` from `@point-grab/core`. They are functions, not resolver classes. Exact types live in [types.ts](../packages/core/src/types.ts).
 
-```typescript
-type ComponentResolver = (element: Element) => {
-  /** Display name of the closest component */
-  name: string | null;
-  /** The DOM element that hosts this component */
-  hostElement: Element | null;
-  /** Ancestor component chain, closest first */
-  stack?: Array<{ name: string; hostElement: Element | null }>;
-} | null;
+- Component resolution returns `name`, `hostElement` and an optional closest-first `stack`, or null.
+- Source resolution returns nullable `filePath`, `line` and `column`, or null. Preserve the coordinate convention of the metadata provider; adapters do not share a guaranteed universal column base.
+- A stack frame can supply `source?: ReturnType<SourceResolver>`. Explicit `source: null` means unknown, not permission to borrow the host's location. Omitted `source` permits core to try the source resolver on that host.
 
-type SourceResolver = (element: Element) => {
-  /** Relative file path (e.g., "src/components/UserCard.tsx") */
-  filePath: string | null;
-  /** Line number (1-indexed) */
-  line: number | null;
-  /** Column number (0-indexed) */
-  column: number | null;
-} | null;
-```
+## Wiring up an adapter
 
-Both are plain functions that receive an `Element` and return metadata or `null`. They are not class instances with multiple methods -- the core engine calls them directly.
-
-## Wiring Up an Adapter
-
-Register your resolvers with an point-grab instance:
+The following **browser integration example** uses an explicit metadata contract authored by your app. `data-component-name` and `data-source-file` here are illustrative application attributes, not a claim about any framework's private runtime API.
 
 ```typescript
-import { init } from '@point-grab/core';
+import {
+  init,
+  type ComponentResolver,
+  type SourceResolver,
+} from '@point-grab/core';
 
-const inspector = init();
-inspector.setComponentResolver((el) => resolveComponent(el));
-inspector.setSourceResolver((el) => resolveSource(el));
+const resolveSource: SourceResolver = (element) => {
+  const filePath = element.getAttribute('data-source-file');
+  return filePath ? { filePath, line: null, column: null } : null;
+};
+
+const resolveComponent: ComponentResolver = (element) => {
+  const stack: Array<{
+    name: string;
+    hostElement: Element;
+    source: ReturnType<SourceResolver>;
+  }> = [];
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    const name = node.getAttribute('data-component-name');
+    if (name) stack.push({ name, hostElement: node, source: resolveSource(node) });
+  }
+  return {
+    name: stack[0]?.name ?? null,
+    hostElement: stack[0]?.hostElement ?? null,
+    stack,
+  };
+};
+
+const inspector = init({ mcpWebhook: false });
+inspector.setComponentResolver(resolveComponent);
+inspector.setSourceResolver(resolveSource);
+// Your integration teardown must call inspector.dispose().
 ```
 
-Only one `ComponentResolver` and one `SourceResolver` can be active at a time. Setting a new one replaces the previous.
+Initialize once behind your app's development guard, in the browser. Only one resolver of each kind is active per inspector; replacing it overwrites the previous resolver. Use direct frame source metadata when multiple logical components share one host. Names and locations can remain null independently.
 
-## Class Filters and HTML Cleaners
+## Class filters and HTML cleaners
 
-Frameworks inject internal attributes and classes that clutter captured HTML. Your adapter should register filters to strip them.
-
-### ClassFilter
-
-A function that returns `true` to keep a class, `false` to strip it:
-
-```typescript
-import type { ClassFilter } from '@point-grab/core';
-
-// Strip classes starting with "qwik-" or "q:"
-const qwikClassFilter: ClassFilter = (className: string) =>
-  !className.startsWith('qwik-') && !className.startsWith('q:');
-```
-
-### HtmlCleaner
-
-A regex/replacer pair applied to the raw `outerHTML` string:
-
-```typescript
-import type { HtmlCleaner } from '@point-grab/core';
-
-// Strip q:id, q:key, q:container attributes
-const qwikHtmlCleaners: HtmlCleaner[] = [
-  { pattern: /\sq:(?:id|key|container|version|render|base)(?:="[^"]*")?/gi, replacement: '' },
-  { pattern: /\son:q(?:visible|init)(?:="[^"]*")?/gi, replacement: '' },
-];
-```
-
-Register them via `setOptions`:
+Filters keep a class only when **every** `ClassFilter` returns true. `HtmlCleaner` regex/replacement pairs run sequentially on captured HTML. This excerpt extends the inspector above:
 
 ```typescript
 inspector.setOptions({
-  classFilters: [qwikClassFilter],
-  htmlCleaners: qwikHtmlCleaners,
+  classFilters: [(name) => !name.startsWith('fw-')],
+  htmlCleaners: [
+    { pattern: /\sdata-component-name="[^"]*"/gi, replacement: '' },
+    { pattern: /\sdata-source-file="[^"]*"/gi, replacement: '' },
+  ],
 });
 ```
 
-The core engine uses `filterFrameworkClasses()` (applies all `ClassFilter` functions -- a class is kept only if every filter returns `true`) and `cleanFrameworkAttrs()` (applies each `HtmlCleaner` regex in sequence).
+`setOptions` replaces arrays. If augmenting an existing adapter, retain its exported default filters/cleaners. Initial built-in adapter setup combines caller filters with its own; a later array replacement does not.
 
-## Example: Building a Qwik Adapter
+## Example: building a Qwik adapter
 
-[Qwik](https://qwik.dev/) uses a unique resumability model. Let's build a full adapter.
+No Qwik adapter or verified Qwik debug metadata contract ships in this checkout. Treat framework-private properties as version-specific, not stable APIs. Use the explicit metadata example above as a resolver pattern, then verify the real framework's current debug surface before implementing an integration. Do not present invented `__q_component__` fields or hypothetical source paths as a working guide.
 
-### Step 1: Understand the Framework's Debug Surface
+## Testing adapters
 
-Every framework exposes component information differently in the DOM. Research your framework by inspecting elements in browser devtools. Look for:
-
-- Special properties on DOM elements (`__reactFiber$`, `__vue__`, `__svelte_meta`, etc.)
-- Global debug APIs (`window.ng`, `window.__REACT_DEVTOOLS_GLOBAL_HOOK__`, etc.)
-- Attributes added to elements (`q:id`, `_nghost-*`, `data-v-*`, etc.)
-
-For Qwik:
-- Components are marked with `q:id` attributes on their root elements
-- In dev mode, `element.__q_component__` gives access to the component instance
-- Source locations are available via `__q_component__._dev.$file$` and `_dev.$line$`
-
-### Step 2: Implement ComponentResolver
-
-```typescript
-// packages/qwik/src/resolvers/component-resolver.ts
-
-interface ComponentResult {
-  name: string | null;
-  hostElement: Element | null;
-  stack: Array<{ name: string; hostElement: Element | null }>;
-}
-
-export function resolveComponent(element: Element): ComponentResult {
-  const stack: Array<{ name: string; hostElement: Element | null }> = [];
-  const seen = new Set<object>();
-
-  let current: Element | null = element;
-  while (current) {
-    const qComponent = (current as any).__q_component__;
-    if (qComponent && typeof qComponent === 'object' && !seen.has(qComponent)) {
-      seen.add(qComponent);
-      const name = qComponent.$componentQrl$?.$symbol$ ?? null;
-      if (name) {
-        stack.push({ name, hostElement: current });
-      }
-    }
-    current = current.parentElement;
-  }
-
-  const closest = stack.length > 0 ? stack[0] : { name: null, hostElement: null };
-
-  return {
-    name: closest.name,
-    hostElement: closest.hostElement,
-    stack,
-  };
-}
-```
-
-Key patterns from the built-in adapters:
-- Use a `seen` set to prevent duplicate entries (Angular uses `Set<object>`, React uses `Set<FiberNode>`)
-- Walk up from the element collecting every component boundary
-- Return the closest (first) component as `name`/`hostElement`, plus the full `stack`
-- Return `{ name: null, hostElement: null, stack: [] }` when nothing is found
-
-### Step 3: Implement SourceResolver
-
-```typescript
-// packages/qwik/src/resolvers/source-resolver.ts
-
-interface SourceResult {
-  filePath: string | null;
-  line: number | null;
-  column: number | null;
-}
-
-export function resolveSource(element: Element): SourceResult {
-  // Walk up to find the nearest element with Qwik dev info
-  let current: Element | null = element;
-  while (current) {
-    const qComponent = (current as any).__q_component__;
-    if (qComponent?._dev) {
-      const dev = qComponent._dev;
-      if (dev.$file$) {
-        return {
-          filePath: dev.$file$,
-          line: dev.$line$ ?? null,
-          column: dev.$column$ ?? null,
-        };
-      }
-    }
-    current = current.parentElement;
-  }
-
-  return { filePath: null, line: null, column: null };
-}
-```
-
-### Step 4: Define Filters
-
-```typescript
-// packages/qwik/src/filters.ts
-import type { ClassFilter, HtmlCleaner } from '@point-grab/core';
-
-export const qwikClassFilter: ClassFilter = (className: string) =>
-  !className.startsWith('qwik-') && !className.startsWith('q:');
-
-export const qwikHtmlCleaners: HtmlCleaner[] = [
-  { pattern: /\sq:(?:id|key|container|version|render|base)(?:="[^"]*")?/gi, replacement: '' },
-  { pattern: /\son:q(?:visible|init)(?:="[^"]*")?/gi, replacement: '' },
-];
-```
-
-### Step 5: Create the Init Function
-
-Follow the same idempotent singleton pattern as all built-in adapters:
-
-```typescript
-// packages/qwik/src/init.ts
-import { init, createNoopApi } from '@point-grab/core';
-import type { PointGrabAPI, PointGrabOptions, Plugin } from '@point-grab/core';
-import { resolveComponent } from './resolvers/component-resolver';
-import { resolveSource } from './resolvers/source-resolver';
-import { qwikClassFilter, qwikHtmlCleaners } from './filters';
-
-let instance: PointGrabAPI | null = null;
-
-export function initPointGrabQwik(options?: Partial<PointGrabOptions>): PointGrabAPI {
-  if (instance) return instance;
-
-  // No-op in production when devOnly is requested
-  if (options?.devOnly !== false && typeof process !== 'undefined' &&
-      (process as Record<string, unknown>).env &&
-      (process.env as Record<string, string>).NODE_ENV === 'production') {
-    instance = createNoopApi();
-    return instance;
-  }
-
-  instance = init(options);
-  instance.setComponentResolver((el) => resolveComponent(el));
-  instance.setSourceResolver((el) => resolveSource(el));
-  instance.setOptions({
-    classFilters: [qwikClassFilter],
-    htmlCleaners: qwikHtmlCleaners,
-  });
-
-  return instance;
-}
-
-export function getPointGrabApi(): PointGrabAPI | null {
-  return instance;
-}
-
-export function registerPointGrabPlugin(plugin: Plugin): void {
-  instance?.registerPlugin(plugin);
-}
-
-export function disposePointGrab(): void {
-  instance?.dispose();
-  instance = null;
-}
-```
-
-### Step 6: Framework-Specific Integration
-
-For Qwik, you might expose a hook that integrates with Qwik's lifecycle:
-
-```typescript
-// packages/qwik/src/use-point-grab.ts
-import { useVisibleTask$ } from '@builder.io/qwik';
-import type { PointGrabOptions } from '@point-grab/core';
-import { initPointGrabQwik, disposePointGrab } from './init';
-
-export function usePointGrab(options?: Partial<PointGrabOptions>): void {
-  useVisibleTask$(() => {
-    initPointGrabQwik(options);
-    return () => disposePointGrab();
-  });
-}
-```
-
-## Testing Adapters
-
-### Unit Testing the Resolver
-
-Test `resolveComponent()` and `resolveSource()` against mock DOM elements:
-
-```typescript
-import { describe, it, expect } from 'vitest';
-import { resolveComponent } from './resolvers/component-resolver';
-
-describe('resolveComponent', () => {
-  it('resolves component from __q_component__', () => {
-    const el = document.createElement('div');
-    (el as any).__q_component__ = {
-      $componentQrl$: { $symbol$: 'UserCard' },
-      _dev: { $file$: 'src/UserCard.tsx', $line$: 5 },
-    };
-
-    const result = resolveComponent(el);
-    expect(result.name).toBe('UserCard');
-    expect(result.hostElement).toBe(el);
-    expect(result.stack).toHaveLength(1);
-  });
-
-  it('returns null name for plain elements', () => {
-    const el = document.createElement('div');
-    const result = resolveComponent(el);
-    expect(result.name).toBeNull();
-    expect(result.stack).toHaveLength(0);
-  });
-
-  it('walks up the DOM to build component stack', () => {
-    const parent = document.createElement('div');
-    const child = document.createElement('span');
-    parent.appendChild(child);
-
-    (parent as any).__q_component__ = {
-      $componentQrl$: { $symbol$: 'Layout' },
-    };
-
-    const result = resolveComponent(child);
-    expect(result.name).toBe('Layout');
-    expect(result.stack).toHaveLength(1);
-    expect(result.stack[0].name).toBe('Layout');
-  });
-});
-```
-
-### Integration Testing
-
-Test against a real framework app using Playwright:
-
-```typescript
-import { test, expect } from '@playwright/test';
-
-test('point-grab resolves Qwik components', async ({ page }) => {
-  await page.goto('http://localhost:5173');
-
-  // Inject and activate point-grab
-  await page.evaluate(() => {
-    const { initPointGrabQwik } = (window as any).__pointGrabTest__;
-    const inspector = initPointGrabQwik({ activationMode: 'toggle' });
-    inspector.activate();
-  });
-
-  // Hover and click a component
-  await page.hover('[q\\:id]');
-  await page.click('[q\\:id]');
-
-  // Check clipboard content
-  const clipboardText = await page.evaluate(() => navigator.clipboard.readText());
-  expect(clipboardText).toContain('UserCard');
-});
-```
+Test missing metadata, nested components, repeated names, detached nodes and source fields independently. Assert unknown locations remain null. Then run against a real app: inspect a class-bearing target, Accept a comment, End Capture & Copy and read the actual clipboard. For immediate text use explicit Copy Element; clicking a default target alone opens an editor and is not a clipboard oracle.
 
 ### Performance
 
-`ComponentResolver` is called on every `mousemove` event during selection. Keep it fast:
-
-- `hasAttribute()` and `in` checks are fast
-- Walking `parentElement` is fast
-- Avoid `querySelectorAll()`, `getComputedStyle()`, or string parsing in the hot path
-- Use a `Set` to prevent re-processing elements you've already visited
+Hover resolution is a hot path. Keep it synchronous and small; avoid document-wide queries, computed style scans and network calls. If asynchronous metadata loading is needed, return only known hints until it is ready, as the React source-map resolver does.
 
 ## Checklist
 
-Before publishing a custom adapter:
+- Handle unavailable metadata without throwing or inventing coordinates.
+- Preserve logical boundaries when available; deduplicate repeated hosts by identity, not globally by display name.
+- Keep development metadata and initialization out of production deliberately.
+- Define initialization ownership and cleanup. Core init creates independent instances; built-in adapter init helpers use module-level singletons and reset with `disposePointGrab()`.
+- Verify native inputs/copy and open-shadow behavior where applicable.
+- Test real capture and copy behavior, not only mocked resolver results.
 
-- [ ] `resolveComponent()` handles missing debug info gracefully (returns `{ name: null, ... }`, never throws)
-- [ ] `resolveSource()` returns `{ filePath: null, line: null, column: null }` when source info is unavailable
-- [ ] Component stack is built by walking up from the element, closest first
-- [ ] `seen` set prevents duplicate stack entries
-- [ ] `ClassFilter` strips framework-specific classes
-- [ ] `HtmlCleaner` regex pairs strip framework-specific attributes
-- [ ] Init function is idempotent (returns existing instance on subsequent calls)
-- [ ] Production guard returns `createNoopApi()` when appropriate
-- [ ] Unit tests cover resolve, source, and edge cases (missing data, detached elements)
-- [ ] Package exports init function, individual resolvers, and filters
+See [architecture](architecture.md#adapter-pattern), [plugin hooks](plugins.md#hook-reference), and the [Solid metadata boundaries](solid-support.md#metadata-boundaries) for the distinction between source instrumentation and full framework ancestry.

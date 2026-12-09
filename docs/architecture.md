@@ -1,436 +1,117 @@
 # Architecture
 
-Technical architecture of the point-grab platform.
+Point Grab has three boundaries: browser capture, optional framework metadata, and optional agent transport. This document describes the current checkout. For setup use the [quick start](../README.md#quick-start); for exact public signatures use [types.ts](../packages/core/src/types.ts).
 
-## System Overview
+## System overview
 
-```
-Browser                                          AI Agent
-+------------------------------------------+    +-----------------+
-|                                          |    |                 |
-|  +------------+    +-----------------+   |    |  Claude Code /  |
-|  | Framework  |    |   Core Engine   |   |    |  Cursor / etc.  |
-|  | Adapter    |--->|                 |   |    |                 |
-|  | (optional) |    |  Picker         |   |    +--------^--------+
-|  +------------+    |  Overlays       |   |             |
-|                    |  Toolbar        |   |        MCP Protocol
-|  +------------+    |  Keyboard       |   |        (stdio)
-|  | Plugin     |--->|  Clipboard      |   |             |
-|  | (optional) |    |  Store          |   |    +--------+--------+
-|  +------------+    +--------+--------+   |    |                 |
-|                             |            |    | @point-grab/       |
-|                    +--------v--------+   |    | mcp-server      |
-|                    |   Output        |   |    |                 |
-|                    |                 |   |    | - HTTP webhook  |
-|                    | - clipboard     |   |    |   :3456/inspect |
-|                    | - toast         |   |    | - History file  |
-|                    | - webhook ------+---+--->|   ~/.point-grab/   |
-|                    |   (MCP plugin)  |   |    | - MCP tools     |
-|                    +-----------------+   |    |                 |
-|                                          |    +-----------------+
-+------------------------------------------+
+```text
+Browser app
+  optional framework adapter -> core picker/context/comment session
+                               | clipboard text
+                               | optional plugin transport
+                               v
+                        HTTP /inspect or /grab
+                               |
+                        MCP server history file
+                               |
+                        stdio tools/resources -> AI client
 ```
 
-## Core Engine
+Clipboard success, HTTP acknowledgement and retrieval by an AI client are separate outcomes. Text forwarding is best-effort; screenshot Send waits for an image-capable acknowledgement. Neither path provides exactly-once delivery.
 
-The core engine (`@point-grab/core` package, published from `packages/core`) is framework-agnostic pure DOM code. It has no dependencies on any UI framework. Everything operates on raw `Element` references and standard browser APIs.
+## Core engine
 
-### Module Breakdown
+Core is DOM code without a UI-framework dependency. `init()` creates an independent instance, not a global singleton. Its default `devOnly` checks `globalThis.__POINT_GRAB_DEV__`; absent means enabled. Keep initialization behind your application's development-only guard. Framework adapters add their own checks.
 
-```
-packages/core/src/
-  index.ts                      # Public exports: init, createNoopApi, types
-  index.global.ts               # IIFE entry: exports the PointGrab global
-  grab.ts                       # createPointGrabInstance(), PointGrabAPI factory
-  types.ts                      # All public type definitions
-  store.ts                      # Proxy-based reactive state
-  constants.ts                  # Z-index values, layout offsets
-  utils.ts                      # HTML escaping, class filtering, attribute cleaning
+### Module breakdown
 
-  picker/
-    element-picker.ts           # Mouse tracking, element selection
+| Concern | Current source |
+|---|---|
+| Instance/options and capture orchestration | [`grab.ts`](../packages/core/src/grab.ts) |
+| Public exports/types | [`index.ts`](../packages/core/src/index.ts), [`types.ts`](../packages/core/src/types.ts) |
+| Picker and hit testing | [`picker/element-picker.ts`](../packages/core/src/picker/element-picker.ts) |
+| Visible DOM/animation Freeze | [`overlay/freeze-overlay.ts`](../packages/core/src/overlay/freeze-overlay.ts) |
+| Context construction | [`clipboard/copy.ts`](../packages/core/src/clipboard/copy.ts) |
+| Compact batch formatting and budgets | [`clipboard/format-copy.ts`](../packages/core/src/clipboard/format-copy.ts), [`clipboard/context-budget.ts`](../packages/core/src/clipboard/context-budget.ts) |
+| Comment editor and markers | [`toolbar/comment-popover.ts`](../packages/core/src/toolbar/comment-popover.ts), [`overlay/capture-markers.ts`](../packages/core/src/overlay/capture-markers.ts) |
+| Explicit copy operations | [`toolbar/copy-actions.ts`](../packages/core/src/toolbar/copy-actions.ts) |
+| Screenshot UI and renderer | [`screen-grab.ts`](../packages/core/src/screen-grab.ts), [`page-capture.ts`](../packages/core/src/page-capture.ts) |
+| Optional transport | [`plugins/mcp-webhook-plugin.ts`](../packages/core/src/plugins/mcp-webhook-plugin.ts) |
 
-  overlay/
-    overlay-renderer.ts         # Hover overlay (bounding box highlight + label)
-    crosshair.ts                # Crosshair cursor during selection
-    freeze-overlay.ts           # Screen freeze overlay (keeps inspector active)
-    toast.ts                    # Copy confirmation toast
-    select-feedback.ts          # Visual feedback on element selection
+## How the picker works
 
-  keyboard/
-    keyboard-handler.ts         # Shortcut registration, hold/toggle modes
+Hold activation starts on keydown (after optional `keyHoldDuration`); toggle mode toggles on keyup. The picker resolves the hovered DOM target, skips tool UI, obtains available component/source hints, and renders an overlay. A custom `setElementFromPoint` can replace hit testing, as the Web Components adapter does for open shadow roots.
 
-  clipboard/
-    copy.ts                     # buildElementContext(), copyElement()
-    generate-snippet.ts         # Format context into copyable text snippet
+A default pick builds context and opens the comment editor. Accept adds a note, Skip discards the draft, markers edit/delete notes, and End finalizes. Comment capture persists after hold-key release. Incremental updates share a serialized clipboard lane; successful End emits copy-success hooks per survivor, then clears the accepted session. Failed copying retains reviewed notes for retry. An untouched empty End performs no clipboard write.
 
-  toolbar/
-    toolbar-renderer.ts         # Floating mini toolbar UI
-    theme-manager.ts            # Theme application and CSS variable injection
-    history-popover.ts          # History list popover
-    actions-menu.ts             # Actions dropdown (copy element, styles, HTML, comment)
-    comment-popover.ts          # Comment input for annotated copies
-    copy-actions.ts             # Individual copy operations (snippet, HTML, styles, comment)
+Explicit Copy Element instead runs the selection/before-copy hooks, formatting/transforms and clipboard write, then adds a local history row on success. HTML/Styles/history use distinct paths. [Plugin hook coverage](plugins.md#hook-reference) is action-specific, not a universal click lifecycle.
 
-  plugins/
-    plugin-registry.ts          # Plugin registration, hook dispatch
-    mcp-webhook-plugin.ts       # Built-in webhook plugin (POST to MCP server)
-```
+### Freeze mode
 
-## How the Picker Works
+Freeze preserves supported visible DOM and pauses CSS/Web Animations; it does not stop application timers/state, network activity or canvas/video. Escape inside the editor discards the draft but retains Freeze. Outside-editor Escape suspends capture and releases Freeze. See [full Freeze boundaries](screen-grab.md#freeze-lifecycle-separate-from-rasterization), including shadow roots, hover preservation and screenshot transitions.
 
-The picker is the heart of point-grab. Here is the full cycle from activation to capture:
+## Adapter pattern
 
-```
-User holds Ctrl+B (or the configured activationKey)
-  |
-  v
-keyboard-handler detects keydown matching activationKey
-  -> In hold mode: activate immediately (or after keyHoldDuration)
-  -> In toggle mode: toggle on keyup
-  |
-  v
-doActivate()
-  -> picker.activate()
-  -> crosshair.activate()
-  -> Register mousemove + click listeners on document (capture phase)
-  -> pluginRegistry.callHook('onActivate')
-  |
-  v
-mousemove fires
-  |
-  v
-elementFromPoint(e.clientX, e.clientY)
-  (freeze overlay temporarily set to pointer-events:none)
-  |
-  v
-Filter: skip overlay elements, crosshair, toolbar/popover elements
-  |
-  v
-componentResolver(element)  -- if adapter registered
-  |  Returns { name, hostElement, stack }
-  v
-sourceResolver(element)  -- if adapter registered
-  |  Returns { filePath, line, column }
-  v
-Render overlay (positioned via getBoundingClientRect)
-  |  Shows: tag name, component name, source path, CSS classes
-  |
-  v  pluginRegistry.callHook('onElementHover', element)
-  v
-click fires (capture phase, preventDefault + stopPropagation)
-  |
-  v
-Check for pending toolbar action (copy-element, copy-styles, copy-html, comment)
-  |
-  v  [default flow, no pending action]
-  v
-copyElement():
-  1. buildElementContext():
-     - componentResolver(element) -> name, hostElement, stack
-     - sourceResolver(element) -> filePath, line, column
-     - For each stack entry: sourceResolver(entry.hostElement) -> stack source info
-     - filterFrameworkClasses(element.classList, classFilters) -> cssClasses
-     - Build selector string (tag#id.class1.class2)
-     - Store raw element.outerHTML
-  2. pluginRegistry.callHook('onElementSelect', context)
-  3. pluginRegistry.callHook('onBeforeCopy', context)
-  4. generateSnippet(context, maxContextLines, htmlCleaners):
-     - cleanFrameworkAttrs(html, htmlCleaners)  // strip _ngcontent-*, data-v-*, etc.
-     - truncateHtml(cleaned, maxContextLines)
-     - Append location lines: "in ComponentName at file:line:column"
-     - For each componentStack entry: "in Name at file:line:column"
-  5. pluginRegistry.callTransformHook(snippet, context)  // plugins can modify
-  6. navigator.clipboard.writeText(snippet)
-  7. showToast('Copied to clipboard', detail)
-  8. pluginRegistry.callHook('onCopySuccess', snippet, context)
-  9. Add to history
-  |
-  v
-User releases key (hold mode) -> doDeactivate()
-  -> picker.deactivate()
-  -> Remove listeners, hide overlay
-  -> pluginRegistry.callHook('onDeactivate')
-```
+Adapters install a component resolver, source resolver and framework cleaners onto core. `ComponentResolver` may attach explicit source metadata per stack frame; explicit null means unknown, whereas omitted source permits a host lookup. This prevents a component frame from silently inheriting an unrelated host location.
 
-### Freeze Mode
+### How each adapter works
 
-Pressing `F` during selection mode freezes the inspector, keeping it active even after releasing the activation key. This is useful for inspecting elements that require precise positioning. Press `F` again to unfreeze.
+| Adapter | Metadata source and boundary |
+|---|---|
+| Angular | `window.ng` names/ancestry; source requires a supplied `__POINT_GRAB_SOURCE_MAP__` keyed by component name, not exact template positions |
+| React | Fiber components; React 18 `_debugSource` or React 19 debug stacks and asynchronous dev source maps; unmapped coordinates stay null |
+| Vue | Instance ancestry and SFC `type.__file`; no runtime line/column guarantee |
+| Svelte | Available `__svelte_meta` / `__svelte_component`; source from `__svelte_meta.loc` |
+| Solid | Serve-only JSX transform before Solid compilation; lexical names and annotated DOM ancestry, not a complete logical owner graph |
+| Web Components | Registered custom elements across open shadow boundaries; source only from supplied `Constructor.__source` or `__POINT_GRAB_WC_SOURCE_MAP__` |
 
-## Adapter Pattern
+Missing metadata remains null. Manually supplied maps are not automatically stripped by production builds. [Installation prerequisites](https://point-grab.com/docs/install#build-plugins) and [Solid boundaries](solid-support.md#metadata-boundaries) cover integration details.
 
-Framework adapters implement two function types and register them with the core engine:
+### Adapter registration pattern
 
-```typescript
-type ComponentResolver = (element: Element) => {
-  name: string | null;
-  hostElement: Element | null;
-  stack?: Array<{ name: string; hostElement: Element | null }>;
-} | null;
+Adapter `initPointGrab*()` functions keep one module-level instance and return it on repeated calls; later init options do not reconfigure it. `disposePointGrab()` disposes and resets that singleton. Calling its returned API's `dispose()` alone does not reset the adapter's module-level reference. Core `init()` is different: each call creates a new instance.
 
-type SourceResolver = (element: Element) => {
-  filePath: string | null;
-  line: number | null;
-  column: number | null;
-} | null;
-```
+Use one root React hook, Vue plugin or Svelte action rather than mounting multiple owners of the same singleton. [Custom adapters](adapters.md) shows the resolver contract without asserting an unverified third-party debug surface.
 
-These are plain functions, not class instances. The core engine calls them on hover and capture.
+## State management
 
-### How Each Adapter Works
+[`store.ts`](../packages/core/src/store.ts) uses a Proxy to notify subscribers when top-level state properties change. Nested values are updated by replacing their top-level container. The accepted annotations, live element references and write barriers also have per-instance state in `grab.ts`; they are not all fields of the reactive store.
 
-**Angular** (`@point-grab/angular`):
-- Uses `window.ng.getComponent(element)` to find the component instance on the element
-- Falls back to `window.ng.getOwningComponent(element)` for elements inside component templates
-- Walks `element.parentElement` collecting every component host for the stack
-- Component names come from `component.constructor.name` (with `_` prefix stripped via `cleanComponentName`)
-- Source locations use a global `__POINT_GRAB_SOURCE_MAP__` (component name -> `{ file, line }`)
-- Class filter: strips classes starting with `ng-` or `_ng`
-- HTML cleaners: strips `_nghost-*` and `_ngcontent-*` attributes
+Browser history retains up to 50 successful explicit Element texts and acknowledged screenshot text summaries. It is separate from accepted annotations and the server's persistent history. Clear History removes local rows and last target, not accepted notes or server records.
 
-**React** (`@point-grab/react`):
-- Finds the fiber node via `element[__reactFiber$...]` or `element[__reactInternalInstance$...]`
-- Walks fiber tree via `.return` collecting function/class component fibers (tag 0 or 1)
-- Component names from `fiber.type.displayName || fiber.type.name`
-- Source locations from `fiber._debugSource.{ fileName, lineNumber, columnNumber }`
-- Falls back to `_debugOwner` chain if direct fiber has no source
-- Class filter: strips classes starting with `r-`
-- HTML cleaners: strips `data-reactroot` and `data-reactid` attributes
+## Plugin lifecycle
 
-**Vue** (`@point-grab/vue`):
-- Finds component instance via `element.__vueParentComponent` or `element.__vnode.component`
-- Walks the Vue `parent` chain for ancestor resolution
-- Component names from `type.__name || type.name`, or derived from `type.__file` path
-- Source locations from `type.__file` (line info not available at Vue runtime)
-- Class filter: pass-through (Vue doesn't inject framework classes)
-- HTML cleaners: strips `data-v-*` scoped style attributes
+Registration applies options/theme and setup; unregister/replacement/dispose run cleanup. Synchronous dispatched hook/transform errors are warned and isolated; ordinary void hooks are not awaited. `onScreenGrab` is separately awaited. See [plugin guide](plugins.md) for the action-by-action sequence and limits.
 
-**Svelte** (`@point-grab/svelte`):
-- Svelte 5: reads `element.__svelte_meta.{ loc, name }`
-- Svelte 4: reads `element.__svelte_component.constructor.name`
-- Source locations from `__svelte_meta.loc.{ file, line, column }`
-- Class filter: strips `s-*` and `svelte-*` prefixed classes
-- HTML cleaners: strips `svelte-*` attributes
+### Built-in MCP webhook plugin
 
-**Web Components** (`@point-grab/web-components`):
-- Detects custom elements: `element.tagName.includes('-')` and `customElements.get(tagName) !== undefined`
-- Walks Shadow DOM boundaries via `element.getRootNode()` -> `ShadowRoot.host`
-- Component name from constructor class name, falling back to tag name
-- Source locations: checks `Constructor.__source` (build-time injected) then global `__POINT_GRAB_WC_SOURCE_MAP__`
-- Includes `deepElementFromPoint()` that pierces shadow roots
-- Includes `serializeShadowTree()` for rendering shadow DOM content
-- Class filter and HTML cleaners: pass-through (no framework-specific artifacts)
+`mcpWebhook` is read when core initializes. Runtime `setOptions({ mcpWebhook: false })` does not remove an existing plugin; unregister `mcp-webhook` explicitly. Its fixed endpoint is `http://localhost:3456/inspect`. Server host/port environment variables do not reconfigure the browser.
 
-### Adapter Registration Pattern
+## Build pipeline
 
-Each adapter follows the same idempotent initialization pattern:
+The repository uses pnpm workspaces and Turborepo; browser package bundles use tsup. Site production builds also rebuild the canonical Vanilla demo through [`prepare-site-demo.mjs`](../scripts/prepare-site-demo.mjs), disabling localhost probes and automatic delivery for the marketing embed.
 
-```typescript
-// In every adapter's init.ts:
-let instance: PointGrabAPI | null = null;
+### Core package build outputs
 
-export function initPointGrabFoo(options?: Partial<PointGrabOptions>): PointGrabAPI {
-  if (instance) return instance;
-
-  // Production guard
-  if (options?.devOnly !== false && /* framework-specific prod check */) {
-    instance = createNoopApi();
-    return instance;
-  }
-
-  instance = init(options);
-  instance.setComponentResolver((el) => resolveComponent(el));
-  instance.setSourceResolver((el) => resolveSource(el));
-  instance.setOptions({
-    classFilters: [fooClassFilter],
-    htmlCleaners: fooHtmlCleaners,
-  });
-
-  return instance;
-}
-```
-
-The core engine calls `componentResolver(element)` on every hover. If no adapter is registered, the core still works -- it just reports raw HTML with no component metadata.
-
-## State Management
-
-The core engine uses a `Proxy`-based reactive store:
-
-```typescript
-interface PointGrabState {
-  active: boolean;
-  frozen: boolean;
-  hoveredElement: Element | null;
-  options: PointGrabOptions;
-  toolbar: ToolbarState;
-}
-
-interface ToolbarState {
-  visible: boolean;
-  themeMode: ThemeMode;
-  history: HistoryEntry[];
-  pendingAction: PendingAction | null;
-}
-```
-
-The `Proxy` intercepts property writes on the top-level state object and notifies subscribers:
-
-```typescript
-const state = new Proxy(raw, {
-  set(target, prop, value) {
-    if (target[key] === value) return true;  // skip no-ops
-    Reflect.set(target, key, value);
-    listeners.forEach((fn) => fn(state, key));
-    return true;
-  },
-});
-```
-
-Subscribers receive the full state and the key that changed:
-
-```typescript
-store.subscribe((state, key) => {
-  if (key === 'options') { /* react to option changes */ }
-  if (key === 'toolbar') { /* update toolbar UI */ }
-});
-```
-
-No external state library. The `Proxy` approach keeps the implementation under 50 lines.
-
-## Plugin Lifecycle
-
-```typescript
-interface Plugin {
-  name: string;
-  hooks?: PluginHooks;
-  theme?: Partial<Theme>;
-  options?: Partial<PointGrabOptions>;
-  setup?: (api: PointGrabAPI) => PluginCleanup | void;
-}
-```
-
-### Registration
-
-When `registerPlugin(plugin)` is called:
-
-1. If `plugin.options` is set, merge into `store.state.options`
-2. If `plugin.theme` is set, apply theme overrides via `themeManager.applyOverrides()`
-3. Call `pluginRegistry.register(plugin, api)`:
-   - If `plugin.setup` exists, call it with the API. Store the returned cleanup function.
-   - Store the plugin for hook dispatch.
-
-### Hook Execution Order
-
-```
-activate()
-  -> hooks.onActivate()
-
-mousemove
-  -> hooks.onElementHover(element)
-
-click (capture flow)
-  -> hooks.onElementSelect(context)
-  -> hooks.onBeforeCopy(context)
-  -> hooks.transformCopyContent(snippet, context)  // can modify the snippet
-  -> hooks.onCopySuccess(snippet, context)
-     or
-  -> hooks.onCopyError(error)
-
-deactivate()
-  -> hooks.onDeactivate()
-
-dispose()
-  -> cleanup functions from setup()
-```
-
-### Built-in MCP Webhook Plugin
-
-When `mcpWebhook: true` (default), the core auto-registers `createMcpWebhookPlugin()`. This plugin listens for `onCopySuccess` and POSTs the capture context to `http://localhost:3456/inspect`, where the MCP server stores it.
-
-## Build Pipeline
-
-The monorepo uses [Turborepo](https://turbo.build/) for task orchestration, [pnpm workspaces](https://pnpm.io/workspaces) for dependency management, and [tsup](https://tsup.egoist.dev/) for bundling.
-
-### Core Package Build Outputs
-
-```typescript
-// packages/core/tsup.config.ts
-defineConfig([
-  {
-    entry: { index: 'src/index.ts' },
-    format: ['esm', 'cjs'],
-    dts: true,
-  },
-  {
-    entry: { 'index.global': 'src/index.global.ts' },
-    format: ['iife'],
-    globalName: 'PointGrab',
-    minify: true,
-  },
-]);
-```
-
-| Format | File | Use Case |
+| Format | Output | Use |
 |---|---|---|
-| ESM | `dist/index.mjs` | Bundler imports |
-| CJS | `dist/index.cjs` | Node.js / legacy |
-| IIFE | `dist/index.global.js` | CDN script tag |
-| Types | `dist/index.d.ts` | TypeScript declarations |
+| ESM | `dist/index.js` | Bundler imports |
+| CJS | `dist/index.cjs` | CommonJS consumers |
+| IIFE | `dist/index.global.js` | `PointGrab` global; explicit init required |
+| Types | `dist/index.d.ts`, `dist/index.d.cts` | TypeScript declarations |
 
-The IIFE build (`index.global.ts`) exposes the `PointGrab` global. Consumers still call `PointGrab.init()` themselves.
+### Dependency graph
 
-### Dependency Graph
+Browser adapters peer-depend on `@point-grab/core` and their framework where applicable. `@point-grab/mcp-server` is standalone Node code using `@modelcontextprotocol/sdk`; it receives browser payloads via HTTP, not by importing a browser instance.
 
-```
-@point-grab/angular   â”€â”
-@point-grab/react     â”€â”¤
-@point-grab/vue       â”€â”¼â”€â”€> point-grab (core, peerDependency)
-@point-grab/svelte    â”€â”¤
-@point-grab/web-comp. â”€â”˜
+## Source location strategies
 
-@point-grab/mcp-server  (standalone, depends on @modelcontextprotocol/sdk)
-```
+Use the adapter table above. Source hints may identify declarations/creation sites rather than the selected DOM element's exact source. Do not fabricate unavailable coordinates or equate a DOM ancestry stack with a complete framework owner graph.
 
-Adapter packages list `point-grab` as a `peerDependency`. The MCP server is fully standalone -- it receives data over HTTP and has no browser-side code.
+## Browser -> webhook -> MCP pipeline
 
-## Source Location Strategies
+Successful Finish sends one text item per surviving annotation; explicit Element/HTML also forward. Incremental Accept/edit/delete, Styles and history re-copy do not. The built-in text payload includes raw HTML/ancestry and formatted snippet but not `framework`/`sessionId`. Nonempty HTML is required; componentName may be null.
 
-Each adapter uses a different strategy for resolving source locations:
+The server binds loopback by default, validates capture Origins and payload limits, stores up to 50 rows by default, and exposes tools/resources over stdio. Writes are queued **within one store instance** and use direct `writeFile`, not atomic rename or cross-process locking. History reads are cached; do not run competing writers against one history file or assume external file edits are immediately visible. See [MCP setup, tools, access policy and troubleshooting](mcp.md).
 
-| Adapter | Strategy | Dev-only? |
-|---|---|---|
-| Angular | Global `__POINT_GRAB_SOURCE_MAP__` (injected by build plugin) | Yes |
-| React | `fiber._debugSource.{ fileName, lineNumber }` | Yes |
-| Vue | `type.__file` on component options | Yes |
-| Svelte | `__svelte_meta.loc.{ file, line, column }` | Yes |
-| Web Components | `Constructor.__source` or `__POINT_GRAB_WC_SOURCE_MAP__` | Yes |
-
-All source location data is stripped in production builds. The adapters gracefully return `null` when source info is unavailable.
-
-## Browser -> Webhook -> MCP Pipeline
-
-```
-1. User clicks element in browser
-       |
-2. Core engine builds ElementContext + generates snippet
-       |
-3. Copies to clipboard (navigator.clipboard.writeText)
-       |
-4. MCP webhook plugin (auto-registered) fires onCopySuccess:
-       POST http://localhost:3456/inspect
-       Content-Type: application/json
-       { html, componentName, filePath, line, column,
-         componentStack, selector, cssClasses, framework, snippet }
-       |
-5. @point-grab/mcp-server receives POST:
-   - Validates payload (requires html + componentName)
-   - Appends to history (memory + ~/.point-grab/history.json)
-   - Returns 200 OK
-       |
-6. AI agent calls MCP tool (e.g., point_grab_recent) over stdio:
-   - MCP server reads history from disk
-   - Returns matching captures
-   - Agent uses context to locate and edit code
-```
-
-The webhook is simple HTTP POST. The MCP server serializes writes to prevent concurrent data loss. History persists to disk at `~/.point-grab/history.json` by default (configurable via `POINT_GRAB_HISTORY_PATH`).
+Image Send uses a separate payload/acknowledgement and may time out after persistence; retry can duplicate the image. [Screen Grab](screen-grab.md) defines rendering, privacy and transport limits. Architecture prose is not product acceptance or a release report.
