@@ -69,5 +69,5 @@ test('release homepage: real tracker request, seven native copy/setup paths, key
  assert.deepEqual(errors,[]);
  await writeFile(output+'/runtime.json',JSON.stringify({requests,noscriptPixels:pixels,errors,frameworks:7,viewports:[1280,360,390],analytics:'Actual Matomo JS executed; all collection intercepted. Docs navigations also intercepted.'},null,2));
  await context.close();
- }finally{await browser.close();await new Promise(r=>server.close(r))}
+ }finally{await browser.close();await new Promise(r=>server.close(r));}
 });
