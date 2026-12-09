@@ -1,0 +1,14 @@
+Point Grab - Freeze the moment. Hand over the context.
+44-second silent film; edited pacing, not a real-time autonomous fix.
+
+0-4s: The existing React Thread app. Hover "Why the sparkle?"; its tooltip disappears when the pointer leaves.
+4-8s: Real Point Grab Ctrl+B then F freezes the current hover and visible CSS motion. This does not freeze application timers or state.
+8-14s: Select the actual tooltip and annotate: "Make this tooltip text easier to read: increase its font size to 16px." Accept, then End Capture & Copy. Actual clipboard completion forwards the surviving annotation to the local webhook.
+14-17s: Direct transition into a Claude-inspired mock chat UI. You: "Make this tooltip text easier to read: increase its font size to 16px." This is the submitted Point Grab annotation, carried into the session, not a second manually typed request. A composer and conversation header identify the mock session.
+17-23s: Point Grab context attachment appears: point_grab_recent({"limit":1}); component FreezePreview; selector span#freeze-tip; source src/GrabGuide.jsx:4:286; capture id 1796340575005-d3s5r3. These are actual observed fields from the retained persisted capture and real local SDK MCP response. The request above is included in that same result. Receipt in this mock session is staged; no external model or Claude was invoked.
+23-31s: Claude - staged response: "I found span#freeze-tip in FreezePreview. I'll make this tooltip easier to read by setting its text to 16px." Annotation and matching tool context stay visible while the response appears.
+31-34s: Staged edit status: "Editing examples/react/src/App.css..." and "+ font-size: 16px;". This is the actual isolated CSS rule change retained in payoff-edit.json, not a source edit to the reported JSX location.
+34-38s: Edit complete. "Done - tooltip text is 16px. Reloading the isolated preview." This exchange is editorial, not a live Claude/Codex/model execution. "Staged demonstration" and "no model call" remain visible throughout the mock session.
+38-44s: Retained real browser reload and hover of the separate capture-only snapshot. The tooltip's computed font size is 16px. The staged label persists through the final frame. Canonical application source is unchanged.
+
+Evidence boundaries: local browser capture, trusted-input recorded cursor/click pulses, clipboard text, actual POST acknowledgement, task-local persisted history and actual MCP SDK response are retained unchanged. SDK retrieval establishes local MCP integration, not external model operation, hosted StackBlitz runtime certification or production deployment. Mock conversation shows how selected context can reach a coding session; the agent response/edit dialogue is explicitly staged. No audio track or paid providers.

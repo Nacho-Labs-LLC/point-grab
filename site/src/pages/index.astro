@@ -86,6 +86,17 @@ const frameworks = [
       <div class="mx-auto mt-16">
         <LiveDemo />
       </div>
+      <!-- Retained PR98 film; the interactive demo above remains the primary surface. -->
+      <figure class="film mx-auto mt-10 max-w-4xl">
+        <video id="film" class="block aspect-video w-full rounded-xl bg-bg-raised" controls playsinline preload="metadata" poster="/media/homepage-current/poster.jpg" aria-label="Point Grab: Freeze the moment, hand over the context">
+          <source src="/media/homepage-current/point-grab-draft.mp4" type="video/mp4" />
+          <track kind="captions" src="/media/homepage-current/captions.vtt" srclang="en" label="English" default />
+        </video>
+        <figcaption class="mt-3 text-sm text-text-muted">
+          Real React app capture and local MCP retrieval. Coding conversation is staged.
+          <a href="/media/homepage-current/transcript.txt" class="underline">Read transcript</a>.
+        </figcaption>
+      </figure>
     </div>
   </section>
 

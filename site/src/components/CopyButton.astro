@@ -27,23 +27,36 @@ const { text, label = "npm install @point-grab/core", class: className } = Astro
     </svg>
   </span>
 </button>
+<p data-copy-status role="status" aria-live="polite" class="mt-2 text-xs text-text-muted"></p>
 
 <script>
   document.querySelectorAll(".install-copy-btn").forEach((btn) => {
+    let resetTimer: ReturnType<typeof setTimeout> | undefined;
     btn.addEventListener("click", async () => {
       const text = (btn as HTMLElement).dataset.copyText ?? "";
-      await navigator.clipboard.writeText(text);
-
+      const status = btn.nextElementSibling;
       const copyIcon = btn.querySelector(".copy-icon");
       const checkIcon = btn.querySelector(".check-icon");
-
-      copyIcon?.classList.add("hidden");
-      checkIcon?.classList.remove("hidden");
-
-      setTimeout(() => {
-        copyIcon?.classList.remove("hidden");
-        checkIcon?.classList.add("hidden");
-      }, 2000);
+      clearTimeout(resetTimer);
+      checkIcon?.classList.add("hidden");
+      copyIcon?.classList.remove("hidden");
+      (btn as HTMLButtonElement).disabled = true;
+      if (status) status.textContent = "Copying…";
+      try {
+        await navigator.clipboard.writeText(text);
+        copyIcon?.classList.add("hidden");
+        checkIcon?.classList.remove("hidden");
+        if (status) status.textContent = "Copied.";
+        resetTimer = setTimeout(() => {
+          copyIcon?.classList.remove("hidden");
+          checkIcon?.classList.add("hidden");
+          if (status) status.textContent = "";
+        }, 2000);
+      } catch {
+        if (status) status.textContent = "Copy failed. Select the command to copy manually, then retry.";
+      } finally {
+        (btn as HTMLButtonElement).disabled = false;
+      }
     });
   });
 </script>

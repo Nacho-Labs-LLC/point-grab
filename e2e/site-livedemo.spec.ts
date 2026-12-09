@@ -172,3 +172,61 @@ test.describe("site LiveDemo", () => {
     });
   }
 });
+
+// PR98 residuals: preserve the actual film and denial/retry invariants on the
+// accepted PR101 homepage, not its obsolete single-panel implementation.
+test('homepage retains native captioned film, disclosure and transcript without replacing live demo', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('iframe[title="Point Grab live demo"]')).toBeVisible();
+  const video = page.locator('video#film');
+  await expect(video).toBeVisible();
+  await expect(page.locator('figure.film')).toContainText('Coding conversation is staged.');
+  await video.evaluate(async (element: HTMLVideoElement) => { await element.play(); });
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0.3);
+  await video.evaluate((element: HTMLVideoElement) => element.pause());
+  const media = await video.evaluate((element: HTMLVideoElement) => ({ controls: element.controls, inline: element.playsInline, duration: element.duration }));
+  expect(media.controls).toBe(true);
+  expect(media.inline).toBe(true);
+  expect(media.duration).toBeGreaterThan(43);
+  expect(media.duration).toBeLessThan(45);
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.textTracks[0]?.cues?.length ?? 0)).toBeGreaterThan(0);
+  expect(await video.evaluate((element: HTMLVideoElement) => element.textTracks[0].mode)).toBe('showing');
+  for (const width of [360, 390, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const bounds = await video.boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+  }
+  const transcript = page.getByRole('link', { name: 'Read transcript', exact: true });
+  const response = await page.request.get((await transcript.getAttribute('href'))!);
+  expect(response.ok()).toBe(true);
+  const expected = await response.text();
+  expect(expected).toContain('no external model or Claude was invoked');
+  await transcript.click();
+  await expect(page.locator('body')).toHaveText(expected);
+});
+
+test('homepage install clipboard denial is truthful and recoverable', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/');
+  const card = page.locator('.framework-install:visible');
+  const copy = card.locator('.install-copy-btn');
+  const command = await copy.getAttribute('data-copy-text');
+  await page.evaluate(() => {
+    const clipboard = navigator.clipboard;
+    (window as any).restoreWrite = clipboard.writeText.bind(clipboard);
+    clipboard.writeText = () => Promise.reject(new Error('clipboard denied'));
+  });
+  await copy.click();
+  await expect(card.getByRole('status')).toContainText('copy manually');
+  await expect(copy.locator('.check-icon')).toBeHidden();
+  await expect(copy).toBeEnabled();
+  await page.evaluate(() => { navigator.clipboard.writeText = (window as any).restoreWrite; });
+  await copy.click();
+  await expect(card.getByRole('status')).toHaveText('Copied.');
+  await expect(copy.locator('.check-icon')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(command);
+  expect(errors).toEqual([]);
+});
