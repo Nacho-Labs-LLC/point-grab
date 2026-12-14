@@ -22,9 +22,9 @@
     "verify:release": "node scripts/verify-release-artifacts.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
-    "@types/node": "^26.6.11",
-    "turbo": "^2.11.13"
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "turbo": "^2.11.14"
   },
   "pnpm": {
     "overrides": {
