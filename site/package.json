@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@stackblitz/sdk": "1.11.1",
-    "astro": "^7.4.13"
+    "astro": "^7.5.0"
   },
   "devDependencies": {
     "point-grab-example-vanilla": "workspace:*",
