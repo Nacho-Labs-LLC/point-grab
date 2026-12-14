@@ -11,7 +11,7 @@
     "@point-grab/core": "workspace:*",
     "@point-grab/solid": "workspace:*",
     "@solidjs/web": "2.0.4",
-    "solid-js": "2.0.4"
+    "solid-js": "2.0.5"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
